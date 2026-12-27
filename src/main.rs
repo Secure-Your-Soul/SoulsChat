@@ -1,24 +1,19 @@
+use assets_embed::{FAVICON_BYTES, MAIN_CSS};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use dioxus::prelude::*;
 use dioxus_i18n::prelude::*;
 use include_dir::{include_dir, Dir};
+use state::start_mixnet;
 use sys_locale::get_locale;
-use tokio::sync::mpsc;
-use std::path::PathBuf;
 use views::{Chats, Navbar};
 
+use crate::views::chats::ActiveChatSignal;
+
+mod assets_embed;
 mod components;
 mod network;
+mod state;
 mod views;
-
-use network::{run_nym_backend, NetCommand, NetEvent};
-
-#[derive(Clone)]
-pub struct NetworkBridge {
-    pub send_tx: mpsc::UnboundedSender<NetCommand>,
-    pub my_address: Signal<String>,
-    pub status: Signal<String>,
-    pub messages: Signal<Vec<String>>,
-}
 
 #[derive(Debug, Clone, Routable, PartialEq)]
 #[rustfmt::skip]
@@ -30,16 +25,58 @@ enum Route {
 
 static LOCALES: Dir = include_dir!("$CARGO_MANIFEST_DIR/locales");
 
-const FAVICON: Asset = asset!("/assets/favicon.ico");
-const MAIN_CSS: Asset = asset!("/assets/styling/main.css");
-const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
+#[cfg(target_os = "linux")]
+fn register_souls_scheme() {
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let exec_path = std::env::var_os("APPIMAGE")
+        .or_else(|| std::env::current_exe().ok().map(Into::into));
+    let Some(exec_path) = exec_path else {
+        return;
+    };
+
+    let apps_dir = std::path::PathBuf::from(home).join(".local/share/applications");
+    if std::fs::create_dir_all(&apps_dir).is_err() {
+        return;
+    }
+
+    let desktop_path = apps_dir.join("souls.desktop");
+    let content = format!(
+        "[Desktop Entry]\nType=Application\nName=SoulsChat\nExec=\"{}\" %u\nIcon=souls\nCategories=Network;InstantMessaging;\nMimeType=x-scheme-handler/souls;\nTerminal=false\n",
+        exec_path.to_string_lossy()
+    );
+
+    if std::fs::write(&desktop_path, content).is_ok() {
+        let _ = std::process::Command::new("xdg-mime")
+            .args(["default", "souls.desktop", "x-scheme-handler/souls"])
+            .status();
+        let _ = std::process::Command::new("update-desktop-database")
+            .arg(&apps_dir)
+            .status();
+    }
+}
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    register_souls_scheme();
+
     dioxus::launch(App);
 }
 
 #[component]
 fn App() -> Element {
+    let initial_link = use_hook(|| std::env::args().find(|arg| arg.starts_with("souls://")));
+
+    if let Some(link) = &initial_link {
+        if let Some(addr) = link.strip_prefix("souls://chat/") {
+            println!("Otwieram czat z adresem: {addr}");
+        }
+    }
+
+    use_context_provider(|| ActiveChatSignal(Signal::new(None)));
+    let favicon_href = format!("data:image/x-icon;base64,{}", STANDARD.encode(FAVICON_BYTES));
+
     use_init_i18n(|| {
         let system_lang = get_locale()
             .and_then(|l| l.parse().ok())
@@ -59,54 +96,13 @@ fn App() -> Element {
         config
     });
 
-    let my_address = use_signal(|| String::from("..."));
-    let status = use_signal(|| String::from("Start..."));
-    let messages = use_signal(Vec::<String>::new);
-
-    let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<NetCommand>();
-    let (event_tx, mut event_rx) = mpsc::unbounded_channel::<NetEvent>();
-
-    use_hook({
-        let mut my_address = my_address;
-        let mut status = status;
-        let mut messages = messages;
-        move || {
-            let storage_dir = PathBuf::from("./data/nym-default");
-
-            std::thread::spawn(move || {
-                let rt = tokio::runtime::Builder::new_multi_thread()
-                    .enable_all()
-                    .build()
-                    .expect("Nie udało się utworzyć Tokio runtime");
-
-                rt.block_on(run_nym_backend(storage_dir, cmd_rx, event_tx));
-            });
-
-            spawn(async move {
-                while let Some(ev) = event_rx.recv().await {
-                    match ev {
-                        NetEvent::MyAddress(addr) => my_address.set(addr),
-                        NetEvent::Status(s) => status.set(s),
-                        NetEvent::IncomingMessage { text } => {
-                            messages.write().push(format!("On/Ona: {text}"));
-                        }
-                    }
-                }
-            });
-        }
-    });
-
-    use_context_provider(|| NetworkBridge {
-        send_tx: cmd_tx,
-        my_address,
-        status,
-        messages,
+    use_hook(|| {
+        start_mixnet();
     });
 
     rsx! {
-        document::Link { rel: "icon", href: FAVICON }
-        document::Link { rel: "stylesheet", href: MAIN_CSS }
-        document::Link { rel: "stylesheet", href: TAILWIND_CSS }
+        document::Link { rel: "icon", href: "{favicon_href}" }
+        style { {MAIN_CSS} }
 
         Router::<Route> {}
     }

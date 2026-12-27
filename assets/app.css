@@ -1,0 +1,258 @@
+* {
+    transition: all 0.15s;
+}
+
+.hide {
+    display: none !important;
+}
+
+body {
+    background-color: #000000;
+    color: #ffffff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 20px;
+}
+
+button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 12px;
+    color: #ffffff;
+    cursor: pointer;
+    transition:
+        background-color 180ms ease,
+        box-shadow 200ms ease,
+        transform 160ms ease;
+}
+
+button:hover {
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow:
+        0 0 16px rgba(255, 255, 255, 0.28),
+        0 4px 14px rgba(255, 255, 255, 0.14);
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+.nav-btn {
+    opacity: 0.6;
+}
+
+.nav-btn.active {
+    opacity: 1;
+}
+
+* {
+    overflow-x: hidden;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Navbar */
+
+nav {
+  background-color: #000000;
+  
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  
+  z-index: 1000;
+}
+
+nav > * {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* Settings */
+
+#Settings {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#Settings > button {
+    display: flex;
+    width: 100%;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: .5em;
+    text-align: center;
+
+    margin-top: .5em;
+    font-size: 36px;
+    font-weight: 600;
+}
+
+#Settings > button > svg {
+    display: block;
+    width: 48px;
+    height: 48px;
+    fill: #ffffff;
+    pointer-events: none;
+    flex-shrink: 0;
+}
+
+/* ChatWindow */
+
+.chat {
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    height: 100%;
+}
+
+#chatText {
+    width: 80vw;
+    height: 5vh;
+}
+
+#chatHeader {
+    display: flex;
+    width: 100%;
+    height: auto;
+    align-items: center;
+}
+
+#chatHeader > .chat-avatar {
+    display: block;
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 50%;
+    margin: 1em;
+}
+
+.chat-bar > .chat-avatar.chat-avatar-fallback,
+#chatHeader > .chat-avatar.chat-avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #000000;
+    color: #b4b4b4;
+    border: 1px solid #ffffff;
+    line-height: 1;
+    font-weight: 500;
+}
+
+.chat-bar > .chat-avatar.chat-avatar-fallback {
+    font-size: 100px;
+}
+
+#chatHeader > .chat-avatar.chat-avatar-fallback {
+    font-size: 30px;
+}
+
+#chatHeader > button {
+    justify-content: end;
+}
+
+#chatMessages {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: max-content;
+    background-color: gray;
+}
+
+#chatBottom {
+    display: flex;
+    width: 100%;
+    height: auto;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    background-color: #000000;
+}
+
+/* Chats */
+
+.chat-bar {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    align-items: center;
+    margin: 1rem;
+}
+
+.chat-bar:hover {
+    opacity: .5;
+    cursor: pointer;
+}
+
+.chat-bar > * {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-bar > .chat-avatar {
+    display: block;
+    flex: 0 0 144px;
+    width: 144px;
+    height: 144px;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.chat-bar > .chat-info {
+    flex: 6;
+}
+
+.chat-bar > p {
+    flex: 1;
+}
+
+.chat-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+/* addContact */
+
+#chatsNavigation {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    margin-bottom: 4em;
+    margin-right: 2em;
+    text-align: center;
+}
+
+#chatsNavigation > button {
+    background-color: black;
+    padding: 24px;
+    border-radius: 50%;
+    border: 1px solid white;
+}
