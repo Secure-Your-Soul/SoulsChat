@@ -1,7 +1,7 @@
+use crate::views::{chats::ActiveChatSignal, Settings};
+use crate::Chats;
 use dioxus::prelude::*;
 use dioxus_i18n::tid;
-use crate::Chats;
-const NAVBAR_CSS: Asset = asset!("/assets/styling/navbar.css");
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
@@ -13,25 +13,28 @@ enum Tab {
 #[component]
 pub fn Navbar() -> Element {
     let mut active_tab = use_signal(|| Tab::Chats);
+    let active_chat_ctx = try_use_context::<ActiveChatSignal>();
+
+    let is_in_chat = active_chat_ctx
+        .map(|ctx| (ctx.0)().is_some())
+        .unwrap_or(false);
+
+    let hide_nav = active_tab() == Tab::Chats && is_in_chat;
 
     rsx! {
-        document::Link { rel: "stylesheet", href: NAVBAR_CSS }
+        match active_tab() {
+            Tab::Chats => rsx! {
+                Chats {}
+            },
+            Tab::Contacts => rsx! {
+                p { "Contacts/or not" }
+            },
+            Tab::Menu => rsx! {
+                Settings {}
+            },
+        }
 
-        div { class: "app-shell",
-            div { class: "screen-area",
-                match active_tab() {
-                    Tab::Chats => rsx! {
-                        Chats{}
-                    },
-                    Tab::Contacts => rsx! {
-                        p { "Contacts" }
-                    },
-                    Tab::Menu => rsx! {
-                        p { {{ tid!("settings") }} }
-                    },
-                }
-            }
-
+        if !hide_nav {
             nav {
                 button {
                     class: if active_tab() == Tab::Chats { "nav-btn active" } else { "nav-btn" },
