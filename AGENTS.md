@@ -263,3 +263,18 @@ The initial UI rendered by the component on the client must be identical to the 
 
 * Use the `use_server_future` hook instead of `use_resource`. It runs the future on the server, serializes the result, and sends it to the client, ensuring the client has the data immediately for its first render.
 * Any code that relies on browser-specific APIs (like accessing `localStorage`) must be run *after* hydration. Place this code inside a `use_effect` hook.
+
+# Git / PR workflow
+
+When publishing changes in this repository:
+
+- Split work into **separate PRs by change/topic** (do not mix unrelated changes in one PR).
+- Use **Conventional Commits** for commit messages and PR titles (e.g. `feat: ...`, `fix: ...`, `refactor: ...`, `chore: ...`).
+- Do **not** add `Co-authored-by` (or any other AI co-author trailer) unless the user explicitly asks for it.
+- Fill PR metadata, not just the code diff:
+  - clear title and description (summary + notes/context),
+  - assignee (when applicable),
+  - labels (when applicable),
+  - linked issue / milestone / reviewers when they exist.
+- If PRs are dependent, use a **stacked** PR chain (base each PR on the previous one) and note the dependency in the PR description; retarget to `stable` after predecessors merge.
+- Do not include local secrets, machine-specific paths, or accidental artifacts in PRs.
