@@ -1,0 +1,75 @@
+use crate::views::{Sites, Navbar};
+use dioxus::prelude::*;
+use dioxus_i18n::prelude::*;
+use include_dir::{include_dir, Dir};
+use sys_locale::get_locale;
+use crate:: state::start_mixnet;
+use crate::views::chats::ActiveChatSignal;
+use std::sync::Arc;
+
+#[cfg(feature = "storage")]
+use crate::database::Store as DbStore;
+
+static FAVICON: Asset = asset!("/assets/favicon.ico");
+static APP_CSS: Asset = asset!("/assets/app.css");
+static LOCALES: Dir = include_dir!("$CARGO_MANIFEST_DIR/locales");
+
+#[component]
+pub fn App() -> Element {
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+    {
+        let store = use_hook(|| {
+            Arc::new(DbStore::open("souls.fjall").expect("failed to open Store"))
+        });
+        use_context_provider(|| store);
+        eprintln!("[db] start database: {path}");
+    }
+
+    let initial_link = use_hook(|| std::env::args().find(|arg| arg.starts_with("souls://")));
+
+    if let Some(link) = &initial_link {
+        if let Some(addr) = link.strip_prefix("souls://chat/") {
+            println!("Otwieram czat z adresem: {addr}");
+        }
+    }
+
+    use_context_provider(|| ActiveChatSignal(Signal::new(None)));
+
+    use_init_i18n(|| {
+        let system_lang = get_locale()
+            .and_then(|l| l.parse().ok())
+            .unwrap_or_else(|| "en-US".parse().unwrap());
+
+        let mut config = I18nConfig::new(system_lang)
+            .with_fallback("en-US".parse().unwrap());
+
+        for file in LOCALES.files() {
+            if let (Some(stem), Some(content)) = (file.path().file_stem(), file.contents_utf8()) {
+                if let Ok(lang) = stem.to_string_lossy().parse() {
+                    config = config.with_locale((lang, content));
+                }
+            }
+        }
+
+        config
+    });
+    
+    use_hook(|| {
+        start_mixnet();
+    });
+
+    rsx! {
+        document::Link { rel: "icon", href: "{FAVICON}" }
+        document::Stylesheet { href: APP_CSS }
+
+        header {
+
+        }
+        main {
+            Sites{}
+        }
+        footer {
+            Navbar{}
+        }
+    }
+}
