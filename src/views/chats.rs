@@ -1,4 +1,4 @@
-use crate::components::ChatAvatar;
+use crate::components::{ChatAvatar, ChatsStory};
 use crate::views::{ChatWindow, AddContact};
 use dioxus::prelude::*;
 use std::collections::HashMap;
@@ -248,9 +248,7 @@ pub fn Chats() -> Element {
     rsx! {
         div {
             class: "chats-root",
-            div {
-                id: "stories",
-            }
+            ChatsStory{}
             div {
                 class: if has_selected_chat { "chat-view hide" } else { "chat-view" },
 
