@@ -6,11 +6,14 @@ version = 4
 name = "SoulsChat"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "dioxus",
  "dioxus-i18n",
+ "directories",
  "futures",
  "include_dir",
  "nym-sdk",
+ "qrcode",
  "sys-locale",
  "tokio",
 ]
@@ -3092,6 +3095,15 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "directories"
+version = "6.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "16f5094c54661b38d03bd7e50df373292118db60b585c08a411c6d840017fe7d"
+dependencies = [
+ "dirs-sys",
 ]
 
 [[package]]
@@ -9061,6 +9073,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
 dependencies = [
  "bytemuck",
+]
+
+[[package]]
+name = "qrcode"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
+dependencies = [
+ "image",
 ]
 
 [[package]]
