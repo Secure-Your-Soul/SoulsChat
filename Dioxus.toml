@@ -5,17 +5,48 @@
 # HTML title tag content
 title = "SoulsChat"
 
-# include `assets` in web platform
-[web.resource]
+[bundle]
+identifier = "com.securesouls"
+publisher = "Denis Kontek"
+version = "0.1.0"
+copyright = "Copyright 2026 Denis Kontek"
+category = "Communication"
+short_description = "SoulsChat desktop application"
+long_description = "SoulsChat desktop client built with Dioxus and Rust."
+homepage = "https://securesouls.com"
+license = "AGPL-and-later"
 
-# Additional CSS style files
-style = []
+icon = [
+  "assets/favicon.ico",
+  "assets/icons/32x32.png",
+  "assets/icons/128x128.png",
+  "assets/icons/256x256.png",
+  "assets/icons/512x512.png",
+]
 
-# Additional JavaScript files
-script = []
+[bundle.windows]
+icon_path = "assets/favicon.ico"
+tsp = true
+digest_algorithm = "sha-256"
+allow_downgrades = false
 
-[web.resource.dev]
+resources = [
+  "assets/WebView2Loader.dll",
+]
 
-# Javascript code file
-# serve: [dev-server] only
-script = []
+[bundle.windows.webview_install_mode.EmbedBootstrapper]
+silent = true
+
+[bundle.android]
+jks_file = "/home/afrodytasouls/.config/soulschat/keystore/soulschat-release.jks"
+jks_password = "123456"
+key_alias = "soulschat"
+key_password = "123456"
+keystore = "/home/afrodytasouls/.config/soulschat/keystore/soulschat-release.jks"
+keystore_password = "123456"
+permissions = [
+  "android.permission.INTERNET",
+  "android.permission.MANAGE_EXTERNAL_STORAGE",
+  "android.permission.WRITE_EXTERNAL_STORAGE",
+  "android.permission.READ_EXTERNAL_STORAGE",
+]
