@@ -88,3 +88,94 @@ pub async fn run_nym_backend(
         }
     }
 }
+use crate::e2ee;
+use crate::state::{ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES};
+use dioxus::prelude::{spawn, ReadableExt, WritableExt};
+
+pub fn start_mixnet() {
+    if NYM_CMD_TX.read().is_some() {
+        return;
+    }
+
+    let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<NetCommand>();
+    let (event_tx, mut event_rx) = mpsc::unbounded_channel::<NetEvent>();
+
+    *NYM_CMD_TX.write() = Some(cmd_tx);
+
+    let storage_dir =
+        if let Some(proj_dirs) = directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME) {
+            proj_dirs.data_local_dir().join("nym-default")
+        } else {
+            PathBuf::from("./data/nym-default")
+        };
+
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("Nie udało się utworzyć Tokio runtime");
+
+        rt.block_on(run_nym_backend(storage_dir, cmd_rx, event_tx));
+    });
+
+    spawn(async move {
+        while let Some(ev) = event_rx.recv().await {
+            match ev {
+                NetEvent::MyAddress(addr) => *NYM_ADDRESS.write() = addr,
+                NetEvent::Status(s) => *NYM_STATUS.write() = s,
+                NetEvent::IncomingMessage { payload } => {
+                    let mut body = String::from("[nie udało się odszyfrować]");
+                    let mut chat_id = "unknown".to_string();
+
+                    let id_guard = E2EE_IDENTITY.read();
+                    if let Some(id) = id_guard.as_ref() {
+                        let peers = PEER_BUNDLES.read().clone();
+                        let mut decrypted = None;
+                        for (peer_addr, _) in peers.iter() {
+                            if let Ok(bytes) = e2ee::decrypt_with(id, &payload) {
+                                decrypted = Some((peer_addr.clone(), String::from_utf8_lossy(&bytes).to_string()));
+                                break;
+                            }
+                        }
+                        if let Some((peer_addr, plain)) = decrypted {
+                            chat_id = peer_addr;
+                            body = plain;
+                        }
+                    }
+
+                    NYM_MESSAGES.write().push(ChatMessage {
+                        chat_id,
+                        from_me: false,
+                        body,
+                        ts_ms: 0,
+                    });
+                }
+            }
+        }
+    });
+}
+
+pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bool {
+    let to = to.into();
+    let text = text.into();
+
+    let Some(tx) = NYM_CMD_TX.read().as_ref().cloned() else {
+        return false;
+    };
+
+    let peer = PEER_BUNDLES.read().get(&to).cloned();
+    let Some(peer) = peer else {
+        *NYM_STATUS.write() = "Brak klucza E2EE odbiorcy (wymiana kluczy)".into();
+        return false;
+    };
+
+    let payload = match e2ee::encrypt_for(&peer, text.as_bytes()) {
+        Ok(p) => p,
+        Err(e) => {
+            *NYM_STATUS.write() = format!("Błąd szyfrowania: {e}");
+            return false;
+        }
+    };
+
+    tx.send(NetCommand::SendMessage { to, payload }).is_ok()
+}

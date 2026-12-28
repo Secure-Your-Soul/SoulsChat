@@ -1,16 +1,69 @@
 use crate::components::GenerateQRcode;
+use crate::e2ee::{export_my_bundle_bytes, import_peer_bundle};
 use crate::state::{NYM_ADDRESS, NYM_STATUS};
+use crate::e2ee;
 use dioxus::prelude::*;
 use dioxus_i18n::tid;
 
 #[component]
 pub fn Settings() -> Element {
+    let mut peer_addr = use_signal(String::new);
+    let mut peer_bundle_hex = use_signal(String::new);
+    let mut key_status = use_signal(String::new);
+
+    let copy_my_bundle = move |_| {
+        if let Some(bytes) = export_my_bundle_bytes() {
+            let hex = e2ee::to_hex(&bytes);
+            spawn(async move {
+                let js = format!(
+                    "navigator.clipboard.writeText({hex:?}).catch(() => {{}});"
+                );
+                let _ = document::eval(&js);
+            });
+            key_status.set("Skopiowano mój klucz E2EE (hex)".into());
+        } else {
+            key_status.set("Brak tożsamości E2EE".into());
+        }
+    };
+
+    let import_key = move |_| {
+        let addr = peer_addr().trim().to_string();
+        let hex = peer_bundle_hex().trim().to_string();
+        if addr.is_empty() || hex.is_empty() {
+            key_status.set("Podaj adres Nym i klucz E2EE kontaktu".into());
+            return;
+        }
+        match e2ee::from_hex(&hex).and_then(|bytes| import_peer_bundle(addr, &bytes)) {
+            Ok(()) => key_status.set("Zaimportowano klucz E2EE kontaktu".into()),
+            Err(e) => key_status.set(format!("Błąd importu klucza: {e}")),
+        }
+    };
+
     rsx! {
         div {
             id: "Settings",
 
             GenerateQRcode { qr_data: "{NYM_ADDRESS}" }
             p { "Status: {NYM_STATUS}" }
+
+            div { style: "margin-top:12px; display:flex; flex-direction:column; gap:8px; width:100%;",
+                h3 { "E2EE" }
+                button { r#type: "button", onclick: copy_my_bundle, "Kopiuj mój klucz E2EE" }
+                input {
+                    r#type: "text",
+                    placeholder: "Adres Nym kontaktu",
+                    value: "{peer_addr}",
+                    oninput: move |e| peer_addr.set(e.value()),
+                }
+                textarea {
+                    placeholder: "Klucz E2EE kontaktu (hex, bitcode)",
+                    value: "{peer_bundle_hex}",
+                    oninput: move |e| peer_bundle_hex.set(e.value()),
+                }
+                button { r#type: "button", onclick: import_key, "Importuj klucz kontaktu" }
+                p { "{key_status}" }
+            }
+
             button {
                 r#type: "button",
                 svg {

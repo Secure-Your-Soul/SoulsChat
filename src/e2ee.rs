@@ -142,3 +142,71 @@ pub fn decrypt_with(me: &Identity, payload: &[u8]) -> Result<Vec<u8>, String> {
 pub fn decode_public_bundle(bytes: &[u8]) -> Result<PublicBundle, String> {
     bitcode::decode(bytes).map_err(|e| e.to_string())
 }
+
+pub fn to_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+pub fn from_hex(s: &str) -> Result<Vec<u8>, String> {
+    let s = s.trim();
+    if s.len() % 2 != 0 { return Err("invalid hex length".into()); }
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    let mut i = 0;
+    while i < bytes.len() {
+        let h = (bytes[i] as char).to_digit(16).ok_or("invalid hex")? as u8;
+        let l = (bytes[i + 1] as char).to_digit(16).ok_or("invalid hex")? as u8;
+        out.push((h << 4) | l);
+        i += 2;
+    }
+    Ok(out)
+}
+
+use crate::state::{E2EE_IDENTITY, PEER_BUNDLES};
+use dioxus::prelude::{ReadableExt, WritableExt};
+use std::path::PathBuf;
+
+fn e2ee_identity_path() -> PathBuf {
+    if let Some(proj_dirs) = directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME) {
+        proj_dirs.data_local_dir().join("identity.e2ee")
+    } else {
+        PathBuf::from("./data/identity.e2ee")
+    }
+}
+
+pub fn init_e2ee() {
+    if E2EE_IDENTITY.read().is_some() {
+        return;
+    }
+
+    let path = e2ee_identity_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+
+    let identity = if let Ok(bytes) = std::fs::read(&path) {
+        Identity::from_bytes(&bytes).unwrap_or_else(|_| Identity::generate())
+    } else {
+        let id = Identity::generate();
+        let _ = std::fs::write(&path, id.to_bytes());
+        id
+    };
+
+    *E2EE_IDENTITY.write() = Some(identity);
+}
+
+pub fn export_my_bundle_bytes() -> Option<Vec<u8>> {
+    E2EE_IDENTITY.read().as_ref().map(|id| id.public_bundle_bytes())
+}
+
+pub fn import_peer_bundle(nym_address: impl Into<String>, bytes: &[u8]) -> Result<(), String> {
+    let bundle = decode_public_bundle(bytes)?;
+    PEER_BUNDLES.write().insert(nym_address.into(), bundle);
+    Ok(())
+}

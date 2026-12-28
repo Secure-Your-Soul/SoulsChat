@@ -1,5 +1,6 @@
 use crate::components::ChatAvatar;
-use crate::state::{send_mixnet_message, NYM_MESSAGES};
+use crate::network::send_mixnet_message;
+use crate::state::NYM_MESSAGES;
 use dioxus::prelude::*;
 use std::collections::HashMap;
 
