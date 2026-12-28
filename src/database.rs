@@ -1,19 +1,19 @@
 use bitcode::{Decode, Encode};
-use fjall::{Database as FjallDb, Keyspace, KeyspaceCreateOptions, PersistMode};
+use fjall::{Config, Keyspace, PartitionCreateOptions, PartitionHandle, PersistMode};
 
 const ZSTD_MIN: usize = 1024;
 const FLAG_ZSTD: u8 = 1 << 0;
 
 pub struct Store {
-    db: FjallDb,
-    ks: Keyspace,
+    keyspace: Keyspace,
+    partition: PartitionHandle,
 }
 
 impl Store {
     pub fn open(path: &str) -> Result<Self, Box<dyn std::error::Error>> {
-        let db = FjallDb::builder(path).open()?;
-        let ks = db.keyspace("data", KeyspaceCreateOptions::default)?;
-        Ok(Self { db, ks })
+        let keyspace = Config::new(path).open()?;
+        let partition = keyspace.open_partition("data", PartitionCreateOptions::default())?;
+        Ok(Self { keyspace, partition })
     }
 
     pub fn save<T: Encode>(
@@ -39,9 +39,9 @@ impl Store {
             out.extend_from_slice(&raw);
         }
 
-        self.ks.insert(key, out)?;
+        self.partition.insert(key, out)?;
         if sync {
-            self.db.persist(PersistMode::SyncAll)?;
+            self.keyspace.persist(PersistMode::SyncAll)?;
         }
         Ok(())
     }
@@ -50,7 +50,7 @@ impl Store {
         &self,
         key: &[u8],
     ) -> Result<Option<T>, Box<dyn std::error::Error>> {
-        let Some(bytes) = self.ks.get(key)? else {
+        let Some(bytes) = self.partition.get(key)? else {
             return Ok(None);
         };
         let (flags, payload) = bytes.split_first().ok_or("empty record")?;

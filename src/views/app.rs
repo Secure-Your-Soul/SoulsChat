@@ -3,11 +3,13 @@ use dioxus::prelude::*;
 use dioxus_i18n::prelude::*;
 use include_dir::{include_dir, Dir};
 use sys_locale::get_locale;
-use crate:: state::start_mixnet;
+use crate::state::start_mixnet;
 use crate::views::chats::ActiveChatSignal;
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
-#[cfg(feature = "storage")]
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 use crate::database::Store as DbStore;
 
 static FAVICON: Asset = asset!("/assets/favicon.ico");
@@ -16,13 +18,27 @@ static LOCALES: Dir = include_dir!("$CARGO_MANIFEST_DIR/locales");
 
 #[component]
 pub fn App() -> Element {
-#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
     {
         let store = use_hook(|| {
-            Arc::new(DbStore::open("souls.fjall").expect("failed to open Store"))
+            let path = if let Some(proj_dirs) =
+                directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME)
+            {
+                proj_dirs.data_local_dir().join("souls.fjall")
+            } else {
+                std::path::PathBuf::from("./data/souls.fjall")
+            };
+
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+
+            eprintln!("[db] opening database: {}", path.display());
+            let db = DbStore::open(&path.to_string_lossy()).expect("failed to open Store");
+            eprintln!("[db] database ready: {}", path.display());
+            Arc::new(db)
         });
         use_context_provider(|| store);
-        eprintln!("[db] start database: {path}");
     }
 
     let initial_link = use_hook(|| std::env::args().find(|arg| arg.starts_with("souls://")));
