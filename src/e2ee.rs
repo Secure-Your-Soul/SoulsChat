@@ -5,11 +5,11 @@ use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
 };
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use hkdf::Hkdf;
+use blake3;
 use pqcrypto_mlkem::mlkem1024;
 use pqcrypto_traits::kem::{Ciphertext as _, PublicKey as _, SecretKey as _, SharedSecret as _};
 use rand_core::RngCore;
-use sha2::{Digest, Sha256, Sha512};
+use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519Secret};
 
 #[derive(Clone, Encode, Decode)]
@@ -165,11 +165,8 @@ fn derive_key(x_ss: &[u8; 32], kem_ss: &[u8]) -> [u8; 32] {
     let mut ikm = Vec::with_capacity(32 + kem_ss.len());
     ikm.extend_from_slice(x_ss);
     ikm.extend_from_slice(kem_ss);
-    let hk = Hkdf::<Sha512>::new(None, &ikm);
-    let mut okm = [0u8; 32];
-    hk.expand(b"souls-hybrid-x25519-mlkem1024-xchacha20poly1305-v2", &mut okm)
-        .expect("hkdf expand");
-    okm
+    let out = blake3::derive_key("souls-hybrid-x25519-mlkem1024-xchacha20poly1305-v3", &ikm);
+    out
 }
 
 pub fn verify_public_bundle(bundle: &PublicBundle) -> Result<(), String> {
