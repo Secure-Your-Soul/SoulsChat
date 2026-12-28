@@ -7,7 +7,16 @@ pub const APP_NAME: &str = env!("CARGO_PKG_NAME");
 
 pub static NYM_ADDRESS: GlobalSignal<String> = Signal::global(|| String::from("..."));
 pub static NYM_STATUS: GlobalSignal<String> = Signal::global(|| String::from("Start..."));
-pub static NYM_MESSAGES: GlobalSignal<Vec<String>> = Signal::global(Vec::new);
+
+#[derive(Clone, PartialEq)]
+pub struct ChatMessage {
+    pub chat_id: String,
+    pub from_me: bool,
+    pub body: String,
+    pub ts_ms: i64,
+}
+
+pub static NYM_MESSAGES: GlobalSignal<Vec<ChatMessage>> = Signal::global(Vec::new);
 pub static NYM_CMD_TX: GlobalSignal<Option<mpsc::UnboundedSender<NetCommand>>> =
     Signal::global(|| None);
 
@@ -24,6 +33,11 @@ pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bo
 }
 
 pub fn start_mixnet() {
+
+    if NYM_CMD_TX.read().is_some() {
+        return;
+    }
+
     let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<NetCommand>();
     let (event_tx, mut event_rx) = mpsc::unbounded_channel::<NetEvent>();
 
@@ -51,7 +65,12 @@ pub fn start_mixnet() {
                 NetEvent::MyAddress(addr) => *NYM_ADDRESS.write() = addr,
                 NetEvent::Status(s) => *NYM_STATUS.write() = s,
                 NetEvent::IncomingMessage { text } => {
-                    NYM_MESSAGES.write().push(format!("On/Ona: {text}"));
+                    NYM_MESSAGES.write().push(ChatMessage {
+                        chat_id: "unknown".to_string(),
+                        from_me: false,
+                        body: text,
+                        ts_ms: 0,
+                    });
                 }
             }
         }

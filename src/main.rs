@@ -1,5 +1,4 @@
 use crate::views::App;
-use dioxus::launch;
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 mod database;

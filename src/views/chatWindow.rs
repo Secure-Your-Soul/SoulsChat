@@ -39,7 +39,12 @@ pub fn ChatWindow(
             return;
         }
         if send_mixnet_message(to, text.clone()) {
-            NYM_MESSAGES.write().push(format!("Ja: {text}"));
+            NYM_MESSAGES.write().push(crate::state::ChatMessage {
+                chat_id: send_chat_id.clone(),
+                from_me: true,
+                body: text,
+                ts_ms: 0,
+            });
             drafts.write().remove(&send_chat_id);
         }
     };
@@ -101,8 +106,8 @@ pub fn ChatWindow(
 
             div {
                 id: "chatMessages",
-                for m in NYM_MESSAGES() {
-                    p { "{m}" }
+                for msg in NYM_MESSAGES().iter().filter(|m| m.chat_id == chat_id).cloned() {
+                    p { "{msg.body}" }
                 }
             }
             div {
