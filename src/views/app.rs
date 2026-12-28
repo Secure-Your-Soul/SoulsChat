@@ -91,7 +91,7 @@ pub fn App() -> Element {
     });
     
     use_hook(|| {
-        init_e2ee();
+        init_e2ee("souls-local");
         start_mixnet();
     });
 

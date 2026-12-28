@@ -169,7 +169,13 @@ pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bo
         return false;
     };
 
-    let payload = match e2ee::encrypt_for(&peer, text.as_bytes()) {
+    let id_guard = E2EE_IDENTITY.read();
+    let Some(me) = id_guard.as_ref() else {
+        *NYM_STATUS.write() = "Brak tożsamości E2EE".into();
+        return false;
+    };
+
+    let payload = match e2ee::encrypt_for(&peer, me, text.as_bytes()) {
         Ok(p) => p,
         Err(e) => {
             *NYM_STATUS.write() = format!("Błąd szyfrowania: {e}");
