@@ -34,7 +34,26 @@ pub fn App() -> Element {
             }
 
             eprintln!("[db] opening database: {}", path.display());
-            let db = DbStore::open(&path.to_string_lossy()).expect("failed to open Store");
+            let db = match DbStore::open(&path) {
+                Ok(db) => db,
+                Err(e) => {
+                    let msg = e.to_string();
+                    if msg.contains("InvalidVersion") {
+                        let backup = path.with_extension("fjall.v2.bak");
+                        eprintln!(
+                            "[db] incompatible DB version ({}), moving old DB to {}",
+                            msg,
+                            backup.display()
+                        );
+                        let _ = std::fs::rename(&path, &backup);
+                        DbStore::open(&path).unwrap_or_else(|e2| {
+                            panic!("failed to open Store after DB migration at {}: {e2}", path.display())
+                        })
+                    } else {
+                        panic!("failed to open Store at {}: {e}", path.display())
+                    }
+                }
+            };
             eprintln!("[db] database ready: {}", path.display());
             Arc::new(db)
         });
