@@ -24,10 +24,43 @@ pub static NYM_CMD_TX: GlobalSignal<Option<mpsc::UnboundedSender<NetCommand>>> =
 pub static E2EE_IDENTITY: GlobalSignal<Option<Identity>> = Signal::global(|| None);
 pub static PEER_BUNDLES: GlobalSignal<HashMap<String, PublicBundle>> = Signal::global(HashMap::new);
 
-pub fn init_e2ee() {
-    if E2EE_IDENTITY.read().is_none() {
-        *E2EE_IDENTITY.write() = Some(Identity::generate());
+fn e2ee_identity_path() -> PathBuf {
+    if let Some(proj_dirs) = directories::ProjectDirs::from("com", "securesouls", APP_NAME) {
+        proj_dirs.data_local_dir().join("identity.e2ee")
+    } else {
+        PathBuf::from("./data/identity.e2ee")
     }
+}
+
+pub fn init_e2ee() {
+    if E2EE_IDENTITY.read().is_some() {
+        return;
+    }
+
+    let path = e2ee_identity_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+
+    let identity = if let Ok(bytes) = std::fs::read(&path) {
+        Identity::from_bytes(&bytes).unwrap_or_else(|_| Identity::generate())
+    } else {
+        let id = Identity::generate();
+        let _ = std::fs::write(&path, id.to_bytes());
+        id
+    };
+
+    *E2EE_IDENTITY.write() = Some(identity);
+}
+
+pub fn export_my_bundle_bytes() -> Option<Vec<u8>> {
+    E2EE_IDENTITY.read().as_ref().map(|id| id.public_bundle_bytes())
+}
+
+pub fn import_peer_bundle(nym_address: impl Into<String>, bytes: &[u8]) -> Result<(), String> {
+    let bundle = e2ee::decode_public_bundle(bytes)?;
+    PEER_BUNDLES.write().insert(nym_address.into(), bundle);
+    Ok(())
 }
 
 pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bool {
