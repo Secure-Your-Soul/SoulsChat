@@ -3,6 +3,8 @@ use dioxus::prelude::*;
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 
+pub const APP_NAME: &str = env!("CARGO_PKG_NAME");
+
 pub static NYM_ADDRESS: GlobalSignal<String> = Signal::global(|| String::from("..."));
 pub static NYM_STATUS: GlobalSignal<String> = Signal::global(|| String::from("Start..."));
 pub static NYM_MESSAGES: GlobalSignal<Vec<String>> = Signal::global(Vec::new);
@@ -28,7 +30,7 @@ pub fn start_mixnet() {
     *NYM_CMD_TX.write() = Some(cmd_tx);
 
     let storage_dir =
-        if let Some(proj_dirs) = directories::ProjectDirs::from("com", "securesouls", "SoulsChat") {
+        if let Some(proj_dirs) = directories::ProjectDirs::from("com", "securesouls", APP_NAME) {
             proj_dirs.data_local_dir().join("nym-default")
         } else {
             PathBuf::from("./data/nym-default")
