@@ -1,19 +1,23 @@
+use argon2::Argon2;
 use bitcode::{Decode, Encode};
 use chacha20poly1305::{
     aead::{Aead, KeyInit, OsRng},
     XChaCha20Poly1305, XNonce,
 };
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use hkdf::Hkdf;
 use pqcrypto_mlkem::mlkem1024;
 use pqcrypto_traits::kem::{Ciphertext as _, PublicKey as _, SecretKey as _, SharedSecret as _};
 use rand_core::RngCore;
-use sha2::Sha512;
+use sha2::{Digest, Sha256, Sha512};
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519Secret};
 
 #[derive(Clone, Encode, Decode)]
 pub struct PublicBundle {
     pub x25519: [u8; 32],
     pub mlkem: Vec<u8>,
+    pub ed25519: [u8; 32],
+    pub sig: Vec<u8>, // podpis nad (x25519 || mlkem || ed25519)
 }
 
 #[derive(Encode, Decode)]
@@ -23,6 +27,8 @@ pub struct Envelope {
     pub kem_ct: Vec<u8>,
     pub nonce: [u8; 24],
     pub ct: Vec<u8>,
+    pub sender_ed25519: [u8; 32],
+    pub sig: Vec<u8>, // podpis nad całą kopertą (bez sig)
 }
 
 #[derive(Encode, Decode)]
@@ -30,6 +36,15 @@ struct IdentitySeed {
     x25519: [u8; 32],
     mlkem_pk: Vec<u8>,
     mlkem_sk: Vec<u8>,
+    ed25519: [u8; 32],
+}
+
+#[derive(Encode, Decode)]
+struct EncryptedIdentityFile {
+    ver: u8,
+    salt: [u8; 16],
+    nonce: [u8; 24],
+    ct: Vec<u8>,
 }
 
 pub struct Identity {
@@ -37,6 +52,8 @@ pub struct Identity {
     pub x_public: X25519PublicKey,
     kem_pk: mlkem1024::PublicKey,
     kem_sk: mlkem1024::SecretKey,
+    sign: SigningKey,
+    pub verify: VerifyingKey,
 }
 
 impl Identity {
@@ -44,38 +61,104 @@ impl Identity {
         let x_secret = X25519Secret::random_from_rng(OsRng);
         let x_public = X25519PublicKey::from(&x_secret);
         let (kem_pk, kem_sk) = mlkem1024::keypair();
-        Self { x_secret, x_public, kem_pk, kem_sk }
+        let mut ed_seed = [0u8; 32];
+        OsRng.fill_bytes(&mut ed_seed);
+        let sign = SigningKey::from_bytes(&ed_seed);
+        let verify = sign.verifying_key();
+        Self { x_secret, x_public, kem_pk, kem_sk, sign, verify }
     }
 
-    pub fn to_bytes(&self) -> Vec<u8> {
-        bitcode::encode(&IdentitySeed {
+    fn from_seed(seed: IdentitySeed) -> Result<Self, String> {
+        let x_secret = X25519Secret::from(seed.x25519);
+        let x_public = X25519PublicKey::from(&x_secret);
+        let kem_pk = mlkem1024::PublicKey::from_bytes(&seed.mlkem_pk).map_err(|_| "invalid ML-KEM public key".to_string())?;
+        let kem_sk = mlkem1024::SecretKey::from_bytes(&seed.mlkem_sk).map_err(|_| "invalid ML-KEM secret key".to_string())?;
+        let sign = SigningKey::from_bytes(&seed.ed25519);
+        let verify = sign.verifying_key();
+        Ok(Self { x_secret, x_public, kem_pk, kem_sk, sign, verify })
+    }
+
+    fn to_seed(&self) -> IdentitySeed {
+        IdentitySeed {
             x25519: self.x_secret.to_bytes(),
             mlkem_pk: self.kem_pk.as_bytes().to_vec(),
             mlkem_sk: self.kem_sk.as_bytes().to_vec(),
-        })
-    }
-
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let seed: IdentitySeed = bitcode::decode(bytes).map_err(|e| e.to_string())?;
-        let x_secret = X25519Secret::from(seed.x25519);
-        let x_public = X25519PublicKey::from(&x_secret);
-        let kem_pk = mlkem1024::PublicKey::from_bytes(&seed.mlkem_pk)
-            .map_err(|_| "invalid ML-KEM public key".to_string())?;
-        let kem_sk = mlkem1024::SecretKey::from_bytes(&seed.mlkem_sk)
-            .map_err(|_| "invalid ML-KEM secret key".to_string())?;
-        Ok(Self { x_secret, x_public, kem_pk, kem_sk })
-    }
-
-    pub fn public_bundle(&self) -> PublicBundle {
-        PublicBundle {
-            x25519: *self.x_public.as_bytes(),
-            mlkem: self.kem_pk.as_bytes().to_vec(),
+            ed25519: self.sign.to_bytes(),
         }
     }
 
-    pub fn public_bundle_bytes(&self) -> Vec<u8> {
-        bitcode::encode(&self.public_bundle())
+    pub fn to_encrypted_bytes(&self, password: &str) -> Result<Vec<u8>, String> {
+        let mut salt = [0u8; 16];
+        let mut nonce = [0u8; 24];
+        OsRng.fill_bytes(&mut salt);
+        OsRng.fill_bytes(&mut nonce);
+
+        let mut key = [0u8; 32];
+        Argon2::default()
+            .hash_password_into(password.as_bytes(), &salt, &mut key)
+            .map_err(|e| e.to_string())?;
+
+        let cipher = XChaCha20Poly1305::new((&key).into());
+        let plain = bitcode::encode(&self.to_seed());
+        let ct = cipher.encrypt(XNonce::from_slice(&nonce), plain.as_ref()).map_err(|_| "encrypt identity failed".to_string())?;
+
+        Ok(bitcode::encode(&EncryptedIdentityFile { ver: 1, salt, nonce, ct }))
     }
+
+    pub fn from_encrypted_bytes(bytes: &[u8], password: &str) -> Result<Self, String> {
+        let file: EncryptedIdentityFile = bitcode::decode(bytes).map_err(|e| e.to_string())?;
+        if file.ver != 1 { return Err("unsupported identity file version".into()); }
+        let mut key = [0u8; 32];
+        Argon2::default()
+            .hash_password_into(password.as_bytes(), &file.salt, &mut key)
+            .map_err(|e| e.to_string())?;
+        let cipher = XChaCha20Poly1305::new((&key).into());
+        let plain = cipher.decrypt(XNonce::from_slice(&file.nonce), file.ct.as_ref()).map_err(|_| "wrong password or corrupted identity".to_string())?;
+        let seed: IdentitySeed = bitcode::decode(&plain).map_err(|e| e.to_string())?;
+        Self::from_seed(seed)
+    }
+
+    pub fn public_bundle(&self) -> PublicBundle {
+        let mut bundle = PublicBundle {
+            x25519: *self.x_public.as_bytes(),
+            mlkem: self.kem_pk.as_bytes().to_vec(),
+            ed25519: self.verify.to_bytes(),
+            sig: Vec::new(),
+        };
+        let msg = bundle_signing_bytes(&bundle);
+        bundle.sig = self.sign.sign(&msg).to_bytes().to_vec();
+        bundle
+    }
+
+    pub fn public_bundle_bytes(&self) -> Vec<u8> { bitcode::encode(&self.public_bundle()) }
+
+    pub fn fingerprint(&self) -> String {
+        let b = self.public_bundle();
+        let mut hasher = Sha256::new();
+        hasher.update(b.x25519);
+        hasher.update(&b.mlkem);
+        hasher.update(b.ed25519);
+        to_hex(&hasher.finalize()[..16]) // krótki fingerprint do porównania
+    }
+}
+
+fn bundle_signing_bytes(b: &PublicBundle) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&b.x25519);
+    out.extend_from_slice(&b.mlkem);
+    out.extend_from_slice(&b.ed25519);
+    out
+}
+
+fn envelope_signing_bytes(e: &Envelope) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.push(e.ver);
+    out.extend_from_slice(&e.eph_x25519);
+    out.extend_from_slice(&e.kem_ct);
+    out.extend_from_slice(&e.nonce);
+    out.extend_from_slice(&e.ct);
+    out.extend_from_slice(&e.sender_ed25519);
+    out
 }
 
 fn derive_key(x_ss: &[u8; 32], kem_ss: &[u8]) -> [u8; 32] {
@@ -84,12 +167,19 @@ fn derive_key(x_ss: &[u8; 32], kem_ss: &[u8]) -> [u8; 32] {
     ikm.extend_from_slice(kem_ss);
     let hk = Hkdf::<Sha512>::new(None, &ikm);
     let mut okm = [0u8; 32];
-    hk.expand(b"souls-hybrid-x25519-mlkem1024-xchacha20poly1305-v1", &mut okm)
+    hk.expand(b"souls-hybrid-x25519-mlkem1024-xchacha20poly1305-v2", &mut okm)
         .expect("hkdf expand");
     okm
 }
 
-pub fn encrypt_for(peer: &PublicBundle, plaintext: &[u8]) -> Result<Vec<u8>, String> {
+pub fn verify_public_bundle(bundle: &PublicBundle) -> Result<(), String> {
+    let vk = VerifyingKey::from_bytes(&bundle.ed25519).map_err(|_| "invalid ed25519 key".to_string())?;
+    let sig = Signature::from_slice(&bundle.sig).map_err(|_| "invalid signature".to_string())?;
+    vk.verify(&bundle_signing_bytes(bundle), &sig).map_err(|_| "invalid bundle signature".to_string())
+}
+
+pub fn encrypt_for(peer: &PublicBundle, me: &Identity, plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    verify_public_bundle(peer)?;
     let peer_x = X25519PublicKey::from(peer.x25519);
 
     let eph_secret = X25519Secret::random_from_rng(OsRng);
@@ -109,21 +199,26 @@ pub fn encrypt_for(peer: &PublicBundle, plaintext: &[u8]) -> Result<Vec<u8>, Str
         .encrypt(XNonce::from_slice(&nonce), plaintext)
         .map_err(|_| "encrypt failed".to_string())?;
 
-    let env = Envelope {
+    let mut env = Envelope {
         ver: 2,
         eph_x25519: *eph_public.as_bytes(),
         kem_ct: kem_ct.as_bytes().to_vec(),
         nonce,
         ct,
+        sender_ed25519: me.verify.to_bytes(),
+        sig: Vec::new(),
     };
+    env.sig = me.sign.sign(&envelope_signing_bytes(&env)).to_bytes().to_vec();
     Ok(bitcode::encode(&env))
 }
 
 pub fn decrypt_with(me: &Identity, payload: &[u8]) -> Result<Vec<u8>, String> {
     let env: Envelope = bitcode::decode(payload).map_err(|e| e.to_string())?;
-    if env.ver != 2 {
-        return Err("unsupported envelope version".into());
-    }
+    if env.ver != 2 { return Err("unsupported envelope version".into()); }
+
+    let sender_vk = VerifyingKey::from_bytes(&env.sender_ed25519).map_err(|_| "invalid sender key".to_string())?;
+    let sig = Signature::from_slice(&env.sig).map_err(|_| "invalid signature".to_string())?;
+    sender_vk.verify(&envelope_signing_bytes(&env), &sig).map_err(|_| "invalid message signature".to_string())?;
 
     let peer_eph = X25519PublicKey::from(env.eph_x25519);
     let x_ss = me.x_secret.diffie_hellman(&peer_eph);
@@ -140,7 +235,17 @@ pub fn decrypt_with(me: &Identity, payload: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 pub fn decode_public_bundle(bytes: &[u8]) -> Result<PublicBundle, String> {
-    bitcode::decode(bytes).map_err(|e| e.to_string())
+    let b: PublicBundle = bitcode::decode(bytes).map_err(|e| e.to_string())?;
+    verify_public_bundle(&b)?;
+    Ok(b)
+}
+
+pub fn fingerprint_bundle(bundle: &PublicBundle) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bundle.x25519);
+    hasher.update(&bundle.mlkem);
+    hasher.update(bundle.ed25519);
+    to_hex(&hasher.finalize()[..16])
 }
 
 pub fn to_hex(bytes: &[u8]) -> String {
@@ -180,24 +285,22 @@ fn e2ee_identity_path() -> PathBuf {
     }
 }
 
-pub fn init_e2ee() {
-    if E2EE_IDENTITY.read().is_some() {
-        return;
-    }
-
+pub fn init_e2ee(password: &str) {
+    if E2EE_IDENTITY.read().is_some() { return; }
     let path = e2ee_identity_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
+    if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
 
     let identity = if let Ok(bytes) = std::fs::read(&path) {
-        Identity::from_bytes(&bytes).unwrap_or_else(|_| Identity::generate())
+        Identity::from_encrypted_bytes(&bytes, password).unwrap_or_else(|_| {
+            let id = Identity::generate();
+            let _ = std::fs::write(&path, id.to_encrypted_bytes(password).unwrap_or_default());
+            id
+        })
     } else {
         let id = Identity::generate();
-        let _ = std::fs::write(&path, id.to_bytes());
+        if let Ok(bytes) = id.to_encrypted_bytes(password) { let _ = std::fs::write(&path, bytes); }
         id
     };
-
     *E2EE_IDENTITY.write() = Some(identity);
 }
 
