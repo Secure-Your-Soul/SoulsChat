@@ -1,5 +1,7 @@
+use crate::e2ee::{self, Identity, PublicBundle};
 use crate::network::{run_nym_backend, NetCommand, NetEvent};
 use dioxus::prelude::*;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 
@@ -19,17 +21,38 @@ pub struct ChatMessage {
 pub static NYM_MESSAGES: GlobalSignal<Vec<ChatMessage>> = Signal::global(Vec::new);
 pub static NYM_CMD_TX: GlobalSignal<Option<mpsc::UnboundedSender<NetCommand>>> =
     Signal::global(|| None);
+pub static E2EE_IDENTITY: GlobalSignal<Option<Identity>> = Signal::global(|| None);
+pub static PEER_BUNDLES: GlobalSignal<HashMap<String, PublicBundle>> = Signal::global(HashMap::new);
+
+pub fn init_e2ee() {
+    if E2EE_IDENTITY.read().is_none() {
+        *E2EE_IDENTITY.write() = Some(Identity::generate());
+    }
+}
 
 pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bool {
-    if let Some(tx) = NYM_CMD_TX.read().as_ref() {
-        tx.send(NetCommand::SendMessage {
-            to: to.into(),
-            text: text.into(),
-        })
-        .is_ok()
-    } else {
-        false
-    }
+    let to = to.into();
+    let text = text.into();
+
+    let Some(tx) = NYM_CMD_TX.read().as_ref().cloned() else {
+        return false;
+    };
+
+    let peer = PEER_BUNDLES.read().get(&to).cloned();
+    let Some(peer) = peer else {
+        *NYM_STATUS.write() = "Brak klucza E2EE odbiorcy (wymiana kluczy)".into();
+        return false;
+    };
+
+    let payload = match e2ee::encrypt_for(&peer, text.as_bytes()) {
+        Ok(p) => p,
+        Err(e) => {
+            *NYM_STATUS.write() = format!("Błąd szyfrowania: {e}");
+            return false;
+        }
+    };
+
+    tx.send(NetCommand::SendMessage { to, payload }).is_ok()
 }
 
 pub fn start_mixnet() {
@@ -64,11 +87,31 @@ pub fn start_mixnet() {
             match ev {
                 NetEvent::MyAddress(addr) => *NYM_ADDRESS.write() = addr,
                 NetEvent::Status(s) => *NYM_STATUS.write() = s,
-                NetEvent::IncomingMessage { text } => {
+                NetEvent::IncomingMessage { payload } => {
+                    let mut body = String::from("[nie udało się odszyfrować]");
+                    let mut chat_id = "unknown".to_string();
+
+                    let id_guard = E2EE_IDENTITY.read();
+                    if let Some(id) = id_guard.as_ref() {
+                        // MVP: próbujemy odszyfrować znanymi kluczami kontaktów
+                        let peers = PEER_BUNDLES.read().clone();
+                        let mut decrypted = None;
+                        for (peer_addr, _) in peers.iter() {
+                            if let Ok(bytes) = e2ee::decrypt_with(id, &payload) {
+                                decrypted = Some((peer_addr.clone(), String::from_utf8_lossy(&bytes).to_string()));
+                                break;
+                            }
+                        }
+                        if let Some((peer_addr, plain)) = decrypted {
+                            chat_id = peer_addr;
+                            body = plain;
+                        }
+                    }
+
                     NYM_MESSAGES.write().push(ChatMessage {
-                        chat_id: "unknown".to_string(),
+                        chat_id,
                         from_me: false,
-                        body: text,
+                        body,
                         ts_ms: 0,
                     });
                 }

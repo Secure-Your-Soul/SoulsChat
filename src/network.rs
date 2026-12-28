@@ -5,13 +5,13 @@ use tokio::sync::mpsc;
 
 #[derive(Debug, Clone)]
 pub enum NetCommand {
-    SendMessage { to: String, text: String },
+    SendMessage { to: String, payload: Vec<u8> },
 }
 
 #[derive(Debug, Clone)]
 pub enum NetEvent {
     MyAddress(String),
-    IncomingMessage { text: String },
+    IncomingMessage { payload: Vec<u8> },
     Status(String),
 }
 
@@ -69,17 +69,15 @@ pub async fn run_nym_backend(
     loop {
         tokio::select! {
             Some(msg) = client.next() => {
-                if let Ok(text) = String::from_utf8(msg.message) {
-                    let _ = event_tx.send(NetEvent::IncomingMessage { text });
-                }
+                let _ = event_tx.send(NetEvent::IncomingMessage { payload: msg.message });
             }
 
             Some(cmd) = cmd_rx.recv() => {
                 match cmd {
-                    NetCommand::SendMessage { to, text } => {
+                    NetCommand::SendMessage { to, payload } => {
                         if let Ok(recipient) = to.trim().parse::<Recipient>() {
                             let _ = client
-                                .send_plain_message(recipient, text.into_bytes())
+                                .send_plain_message(recipient, payload)
                                 .await;
                         } else {
                             let _ = event_tx.send(NetEvent::Status("Niepoprawny adres odbiorcy".into()));

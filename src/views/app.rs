@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use dioxus_i18n::prelude::*;
 use include_dir::{include_dir, Dir};
 use sys_locale::get_locale;
-use crate::state::start_mixnet;
+use crate::state::{init_e2ee, start_mixnet};
 use crate::views::chats::ActiveChatSignal;
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
@@ -90,6 +90,7 @@ pub fn App() -> Element {
     });
     
     use_hook(|| {
+        init_e2ee();
         start_mixnet();
     });
 
