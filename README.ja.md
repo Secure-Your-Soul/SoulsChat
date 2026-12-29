@@ -35,110 +35,98 @@
 
 </div>
 
+**Souls** は、安全なコミュニケーションのためのプライベートメッセンジャーです。Rust で構築され、デスクトップ・モバイル・Web（Dioxus 0.7）で動作し、メッセージ内容と通信メタデータの両方を保護するよう設計されています。
 
-**Souls** is a private messenger for secure communication. It is built in Rust,
-runs on desktop, mobile and web (Dioxus 0.7), and is designed to protect both
-message content and communication metadata.
+Souls は local-first モデルを採用しています。ID と会話データはあなたの端末に残ります。メッセージはエンドツーエンドで暗号化され、**Nym mixnet** を通じて送信されるため、「誰が誰と通信しているか」を保護しやすくなります。会話を収集する中央チャットサーバーはなく、Souls は**ユーザーデータを一切収集しません**。
 
-Souls uses a local-first model: identities and conversation data stay on your
-device. Messages are end-to-end encrypted and transported through the **Nym
-mixnet**, which helps protect who is communicating with whom. There is no
-central chat server collecting conversations, and Souls collects **no user
-data**.
+**セキュリティスタック：** ハイブリッド X25519 + ML-KEM-1024（ポスト量子対応）、XChaCha20-Poly1305、BLAKE3、Ed25519 署名、1:1 Double Ratchet セッション（PFS/PCS）、グループ向け OpenMLS。
 
-**Security stack:** hybrid X25519 + ML-KEM-1024 (post-quantum-ready),
-XChaCha20-Poly1305, BLAKE3, Ed25519 signatures, 1:1 Double Ratchet sessions
-(PFS/PCS), and OpenMLS for groups.
+## なぜ Souls？
 
-## Why Souls?
+- **中央チャットサーバーなし。** 企業が所有するアカウントDBやメッセージ保存はありません。
+- **電話番号もメールも不要。** あなたのIDは暗号学的に管理されます。
+- **匿名トランスポート。** Nym mixnet が「誰が誰と話しているか」を隠し、メタデータ漏えいを抑えます。
+- **エンドツーエンド暗号化。** メッセージは端末を離れる前に暗号化されます。
+- **前方秘匿性 / 侵害後安全性。** 1:1 セッションはハイブリッド鍵合意の上に Double Ratchet（PFS/PCS）を採用。
+- **ポスト量子ハイブリッド。** X25519 と ML-KEM-1024 を組み合わせ。
+- **Local-first。** データは端末に保存され、ローカル状態は Fjall に保持されます。
+- **データ収集ゼロ。** テレメトリ、分析、広告、プロファイリングなし。
+- **Rust 製。** 監査しやすいネイティブコードとモダンな UI。
 
-- **No central chat server.** No account database, no message store owned by a
-  company.
-- **No phone number, no e-mail required.** Your identity is cryptographic.
-- **Anonymous transport.** Nym mixnet hides who talks to whom and reduces
-  metadata leakage.
-- **End-to-end encryption.** Messages are encrypted before leaving your device.
-- **Forward secrecy / post-compromise security direction.** 1:1 sessions use a
-  Double Ratchet layer (PFS/PCS) on top of hybrid key agreement.
-- **Post-quantum-ready hybrid.** X25519 is combined with ML-KEM-1024.
-- **Local-first.** Data stays on your device; local state is stored in Fjall.
-- **0 data collection.** No telemetry, no analytics, no ads, no profiling.
-- **Built in Rust.** Small, auditable native codebase with a modern UI.
+## 機能
 
-## Features
+- Nym mixnet 経由の 1:1 チャット
+- E2EE メッセージ（X25519 + ML-KEM-1024 ハイブリッド、XChaCha20-Poly1305）
+- Ed25519 署名と鍵フィンガープリント検証
+- 1:1 Double Ratchet セッション層（PFS/PCS）
+- MLS グループ対応（OpenMLS）
+- アプリ/セッション状態のローカル暗号化保存（Fjall）
+- QR による鍵/連絡先交換
+- マルチプラットフォーム：デスクトップ、モバイル、Web
+- プラットフォームアダプター構成（Nym、Matrix、Reticulum スロット）
 
-- 1:1 chats over Nym mixnet
-- End-to-end encrypted messages (X25519 + ML-KEM-1024 hybrid, XChaCha20-Poly1305)
-- Ed25519 signatures and key fingerprint verification
-- 1:1 Double Ratchet session layer (PFS/PCS)
-- MLS group support (OpenMLS)
-- Local encrypted storage (Fjall) for app/session state
-- QR/contact key exchange flow
-- Multi-platform app: desktop, mobile, web
-- Platform adapter architecture (Nym, Matrix, Reticulum slots)
+## プライバシーとセキュリティ
 
-## Privacy & Security
+- **エンドツーエンド暗号化：** 内容は参加者のみが読めます。
+- **ハイブリッド暗号：** 古典 + ポスト量子の鍵合意（X25519 + ML-KEM-1024）。
+- **AEAD：** 認証付き暗号 XChaCha20-Poly1305。
+- **鍵導出：** BLAKE3 derive_key。
+- **ID/署名：** Ed25519。
+- **トランスポートのプライバシー：** Nym mixnet がネットワークメタデータを保護。
+- **Local-first：** 中央サーバー側のメッセージ履歴なし。
+- **データ収集なし：** Souls はユーザーデータを収集・販売しません。
 
-- **End-to-end encryption:** message content is readable only by participants.
-- **Hybrid cryptography:** classical + post-quantum key agreement (X25519 + ML-KEM-1024).
-- **AEAD:** XChaCha20-Poly1305 for authenticated encryption.
-- **Key derivation:** BLAKE3 derive_key.
-- **Identity/signatures:** Ed25519.
-- **Transport privacy:** Nym mixnet protects network metadata.
-- **Local-first storage:** no central server-side message history.
-- **No data collection:** Souls does not collect or sell user data.
+## 仕組み
 
-## How it works
+1. アプリがローカルで暗号学的 ID を作成します。
+2. 連絡先同士が鍵（QR/バンドル）を交換し、フィンガープリントを確認します。
+3. 安全なセッションを確立します（ハイブリッド鍵合意 + 1:1 ratchet）。
+4. メッセージはローカルで暗号化され、Nym mixnet 経由で送信されます。
+5. 受信者がローカルで復号し、状態は端末に保存されます。
 
-1. The app creates a local cryptographic identity.
-2. Contacts exchange keys (QR/key bundle) and verify fingerprints.
-3. A secure session is established (hybrid key agreement + ratchet for 1:1).
-4. Messages are encrypted locally and sent through Nym mixnet.
-5. The recipient decrypts locally; state is stored on device.
+## ロードマップ
 
-## Roadmap
+- MLS グループの完全なフローとグループ UX
+- 追加のトランスポートアダプター（Matrix、Reticulum など）
+- 連絡先検証と信頼 UX の改善
+- 暗号化バックアップ/エクスポート
+- モバイル改善とリリースビルド
 
-- Full MLS group flows and group UX
-- More transport adapters (Matrix, Reticulum and others)
-- Better contact verification and trust UX
-- Encrypted backups/export
-- Mobile polish and release builds
+## ソースからビルド
 
-## Build from source
-
-Requirements: Rust stable and Dioxus CLI (`dx`).
+必要環境：Rust stable と Dioxus CLI (`dx`)。
 
 ```bash
 dx serve --platform desktop
 dx serve --platform web
 ```
 
-## Project structure
+## プロジェクト構成
 
 ```text
 src/
-├─ main.rs             # App entrypoint
-├─ actions.rs          # UI-ready actions (simple API for UI)
-├─ network.rs          # Message flow / wire / ack / retry
-├─ state.rs            # App state
+├─ main.rs             # アプリのエントリーポイント
+├─ actions.rs          # UI 向けアクション（UI 用のシンプル API）
+├─ network.rs          # メッセージフロー / wire / ack / retry
+├─ state.rs            # アプリ状態
 ├─ crypto/
-│  ├─ e2ee.rs          # Identity, encryption, signatures
-│  ├─ ratchet.rs       # 1:1 Double Ratchet session layer
-│  └─ mls.rs           # MLS group support
+│  ├─ e2ee.rs          # ID、暗号化、署名
+│  ├─ ratchet.rs       # 1:1 Double Ratchet セッション層
+│  └─ mls.rs           # MLS グループ対応
 ├─ platforms/
-│  ├─ mod.rs           # Shared platform interface / router
-│  ├─ nym.rs           # Nym adapter
-│  ├─ matrix.rs        # Matrix adapter (slot)
-│  └─ reticulum.rs     # Reticulum adapter (slot)
+│  ├─ mod.rs           # 共通プラットフォームインターフェース / ルーター
+│  ├─ nym.rs           # Nym アダプター
+│  ├─ matrix.rs        # Matrix アダプター（スロット）
+│  └─ reticulum.rs     # Reticulum アダプター（スロット）
 ├─ storage/
-│  └─ fjall_store.rs   # Local Fjall storage
-├─ components/         # UI components
-└─ views/              # App views
+│  └─ fjall_store.rs   # ローカル Fjall ストレージ
+├─ components/         # UI コンポーネント
+└─ views/              # アプリビュー
 ```
 
-## License
+## ライセンス
 
-- Primary: proprietary/commercial license (Secure Souls)
-- Additional: AGPL-3.0-or-later
+- 主ライセンス：プロプライエタリ/商用ライセンス（Secure Souls）
+- 追加：AGPL-3.0-or-later
 
-See [LICENSE.md](LICENSE.md) and [LICENSE-AGPL.md](LICENSE-AGPL.md).
+[LICENSE.md](LICENSE.md) および [LICENSE-AGPL.md](LICENSE-AGPL.md) を参照してください。

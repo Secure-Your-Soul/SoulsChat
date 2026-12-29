@@ -35,110 +35,98 @@
 
 </div>
 
+**Souls** è un messenger privato per comunicazioni sicure. È costruito in Rust, funziona su desktop, mobile e web (Dioxus 0.7) ed è progettato per proteggere sia il contenuto dei messaggi sia i metadati di comunicazione.
 
-**Souls** is a private messenger for secure communication. It is built in Rust,
-runs on desktop, mobile and web (Dioxus 0.7), and is designed to protect both
-message content and communication metadata.
+Souls usa un modello local-first: identità e dati delle conversazioni restano sul tuo dispositivo. I messaggi sono cifrati end-to-end e trasportati tramite la **mixnet Nym**, che aiuta a proteggere chi comunica con chi. Non esiste un server centrale di chat che raccoglie le conversazioni e Souls non raccoglie **alcun dato utente**.
 
-Souls uses a local-first model: identities and conversation data stay on your
-device. Messages are end-to-end encrypted and transported through the **Nym
-mixnet**, which helps protect who is communicating with whom. There is no
-central chat server collecting conversations, and Souls collects **no user
-data**.
+**Stack di sicurezza:** ibrido X25519 + ML-KEM-1024 (pronto per il post-quantum), XChaCha20-Poly1305, BLAKE3, firme Ed25519, sessioni 1:1 Double Ratchet (PFS/PCS) e OpenMLS per i gruppi.
 
-**Security stack:** hybrid X25519 + ML-KEM-1024 (post-quantum-ready),
-XChaCha20-Poly1305, BLAKE3, Ed25519 signatures, 1:1 Double Ratchet sessions
-(PFS/PCS), and OpenMLS for groups.
+## Perché Souls?
 
-## Why Souls?
+- **Nessun server centrale di chat.** Nessun database account e nessun archivio messaggi aziendale.
+- **Nessun numero di telefono, nessuna e-mail.** La tua identità è crittografica.
+- **Trasporto anonimo.** La mixnet Nym nasconde chi parla con chi e riduce la fuga di metadati.
+- **Crittografia end-to-end.** I messaggi vengono cifrati prima di lasciare il dispositivo.
+- **Forward secrecy / post-compromise security.** Le sessioni 1:1 usano un livello Double Ratchet (PFS/PCS) sopra un accordo chiavi ibrido.
+- **Ibrido post-quantum.** X25519 combinato con ML-KEM-1024.
+- **Local-first.** I dati restano sul tuo dispositivo; lo stato locale è salvato in Fjall.
+- **0 raccolta dati.** Nessuna telemetria, nessuna analisi, nessuna pubblicità, nessuna profilazione.
+- **Costruito in Rust.** Codice nativo, verificabile, con UI moderna.
 
-- **No central chat server.** No account database, no message store owned by a
-  company.
-- **No phone number, no e-mail required.** Your identity is cryptographic.
-- **Anonymous transport.** Nym mixnet hides who talks to whom and reduces
-  metadata leakage.
-- **End-to-end encryption.** Messages are encrypted before leaving your device.
-- **Forward secrecy / post-compromise security direction.** 1:1 sessions use a
-  Double Ratchet layer (PFS/PCS) on top of hybrid key agreement.
-- **Post-quantum-ready hybrid.** X25519 is combined with ML-KEM-1024.
-- **Local-first.** Data stays on your device; local state is stored in Fjall.
-- **0 data collection.** No telemetry, no analytics, no ads, no profiling.
-- **Built in Rust.** Small, auditable native codebase with a modern UI.
+## Funzionalità
 
-## Features
+- Chat 1:1 tramite mixnet Nym
+- Messaggi E2EE (ibrido X25519 + ML-KEM-1024, XChaCha20-Poly1305)
+- Firme Ed25519 e verifica fingerprint delle chiavi
+- Livello sessione 1:1 Double Ratchet (PFS/PCS)
+- Supporto gruppi MLS (OpenMLS)
+- Archiviazione locale cifrata (Fjall) per stato app/sessione
+- Scambio chiavi/contatti via QR
+- App multipiattaforma: desktop, mobile, web
+- Architettura adapter di piattaforma (slot Nym, Matrix, Reticulum)
 
-- 1:1 chats over Nym mixnet
-- End-to-end encrypted messages (X25519 + ML-KEM-1024 hybrid, XChaCha20-Poly1305)
-- Ed25519 signatures and key fingerprint verification
-- 1:1 Double Ratchet session layer (PFS/PCS)
-- MLS group support (OpenMLS)
-- Local encrypted storage (Fjall) for app/session state
-- QR/contact key exchange flow
-- Multi-platform app: desktop, mobile, web
-- Platform adapter architecture (Nym, Matrix, Reticulum slots)
+## Privacy e sicurezza
 
-## Privacy & Security
+- **Crittografia end-to-end:** il contenuto è leggibile solo dai partecipanti.
+- **Crittografia ibrida:** accordo chiavi classico + post-quantum (X25519 + ML-KEM-1024).
+- **AEAD:** XChaCha20-Poly1305 per cifratura autenticata.
+- **Derivazione chiavi:** BLAKE3 derive_key.
+- **Identità/firme:** Ed25519.
+- **Privacy del trasporto:** la mixnet Nym protegge i metadati di rete.
+- **Local-first:** nessuna cronologia messaggi centrale lato server.
+- **Nessuna raccolta dati:** Souls non raccoglie né vende dati utente.
 
-- **End-to-end encryption:** message content is readable only by participants.
-- **Hybrid cryptography:** classical + post-quantum key agreement (X25519 + ML-KEM-1024).
-- **AEAD:** XChaCha20-Poly1305 for authenticated encryption.
-- **Key derivation:** BLAKE3 derive_key.
-- **Identity/signatures:** Ed25519.
-- **Transport privacy:** Nym mixnet protects network metadata.
-- **Local-first storage:** no central server-side message history.
-- **No data collection:** Souls does not collect or sell user data.
+## Come funziona
 
-## How it works
-
-1. The app creates a local cryptographic identity.
-2. Contacts exchange keys (QR/key bundle) and verify fingerprints.
-3. A secure session is established (hybrid key agreement + ratchet for 1:1).
-4. Messages are encrypted locally and sent through Nym mixnet.
-5. The recipient decrypts locally; state is stored on device.
+1. L'app crea un'identità crittografica locale.
+2. I contatti scambiano chiavi (QR/bundle) e verificano i fingerprint.
+3. Viene stabilita una sessione sicura (accordo chiavi ibrido + ratchet per 1:1).
+4. I messaggi vengono cifrati localmente e inviati tramite mixnet Nym.
+5. Il destinatario decifra localmente; lo stato resta sul dispositivo.
 
 ## Roadmap
 
-- Full MLS group flows and group UX
-- More transport adapters (Matrix, Reticulum and others)
-- Better contact verification and trust UX
-- Encrypted backups/export
-- Mobile polish and release builds
+- Flussi completi gruppi MLS e UX gruppi
+- Più adapter di trasporto (Matrix, Reticulum e altri)
+- Migliore verifica contatti e UX fiducia
+- Backup/esportazione cifrati
+- Rifinitura mobile e build di release
 
-## Build from source
+## Compilare dal sorgente
 
-Requirements: Rust stable and Dioxus CLI (`dx`).
+Requisiti: Rust stable e Dioxus CLI (`dx`).
 
 ```bash
 dx serve --platform desktop
 dx serve --platform web
 ```
 
-## Project structure
+## Struttura del progetto
 
 ```text
 src/
-├─ main.rs             # App entrypoint
-├─ actions.rs          # UI-ready actions (simple API for UI)
-├─ network.rs          # Message flow / wire / ack / retry
-├─ state.rs            # App state
+├─ main.rs             # Punto di ingresso dell'app
+├─ actions.rs          # Azioni pronte per UI (API semplice per UI)
+├─ network.rs          # Flusso messaggi / wire / ack / retry
+├─ state.rs            # Stato dell'app
 ├─ crypto/
-│  ├─ e2ee.rs          # Identity, encryption, signatures
-│  ├─ ratchet.rs       # 1:1 Double Ratchet session layer
-│  └─ mls.rs           # MLS group support
+│  ├─ e2ee.rs          # Identità, cifratura, firme
+│  ├─ ratchet.rs       # Livello sessione 1:1 Double Ratchet
+│  └─ mls.rs           # Supporto gruppi MLS
 ├─ platforms/
-│  ├─ mod.rs           # Shared platform interface / router
-│  ├─ nym.rs           # Nym adapter
-│  ├─ matrix.rs        # Matrix adapter (slot)
-│  └─ reticulum.rs     # Reticulum adapter (slot)
+│  ├─ mod.rs           # Interfaccia comune piattaforme / router
+│  ├─ nym.rs           # Adapter Nym
+│  ├─ matrix.rs        # Adapter Matrix (slot)
+│  └─ reticulum.rs     # Adapter Reticulum (slot)
 ├─ storage/
-│  └─ fjall_store.rs   # Local Fjall storage
-├─ components/         # UI components
-└─ views/              # App views
+│  └─ fjall_store.rs   # Archiviazione locale Fjall
+├─ components/         # Componenti UI
+└─ views/              # Viste dell'app
 ```
 
-## License
+## Licenza
 
-- Primary: proprietary/commercial license (Secure Souls)
-- Additional: AGPL-3.0-or-later
+- Principale: licenza proprietaria/commerciale (Secure Souls)
+- Aggiuntiva: AGPL-3.0-or-later
 
-See [LICENSE.md](LICENSE.md) and [LICENSE-AGPL.md](LICENSE-AGPL.md).
+Vedi [LICENSE.md](LICENSE.md) e [LICENSE-AGPL.md](LICENSE-AGPL.md).
