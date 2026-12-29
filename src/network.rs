@@ -17,10 +17,24 @@ fn sessions_db_path() -> PathBuf {
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 fn persist_sessions_best_effort() {
-    let _ = crate::e2ee::persist_sessions_to_db(&sessions_db_path());
+    let _ = crate::crypto::e2ee::persist_sessions_to_db(&sessions_db_path());
 }
 #[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
 fn persist_sessions_best_effort() {}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn persist_mls_best_effort() {
+    crate::crypto::e2ee::persist_mls_best_effort_to_db(&sessions_db_path());
+}
+#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
+pub fn persist_mls_best_effort() {}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn load_mls_best_effort() {
+    crate::crypto::e2ee::load_mls_best_effort_from_db(&sessions_db_path());
+}
+#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
+pub fn load_mls_best_effort() {}
 
 #[derive(Debug, Clone)]
 pub enum NetCommand {
@@ -77,8 +91,8 @@ fn start_transport_backend(
         });
     });
 }
-use crate::e2ee;
-use crate::ratchet;
+use crate::crypto::e2ee;
+use crate::crypto::ratchet;
 use crate::state::{
     ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES,
     SEEN_MSG_IDS, SESSIONS,
@@ -97,6 +111,13 @@ enum WireKind {
     GroupMsg {
         group_id: String,
         mls_ciphertext: Vec<u8>,
+    },
+    MlsWelcome {
+        welcome: Vec<u8>,
+    },
+    MlsCommit {
+        group_id: String,
+        commit: Vec<u8>,
     },
 }
 
@@ -290,21 +311,67 @@ pub fn start_mixnet() {
                                         mls_ciphertext,
                                     } => {
                                         if mark_seen(wire.id) {
-                                            match crate::mls_group::receive_group(
+                                            match crate::crypto::mls::receive_group(
                                                 &group_id,
                                                 &mls_ciphertext,
                                             ) {
                                                 Ok(Some(pt)) => {
                                                     chat_id = format!("group:{group_id}");
                                                     body = String::from_utf8_lossy(&pt).to_string();
+                                                    persist_mls_best_effort();
                                                     send_ack(&chat_id, wire.id);
                                                 }
                                                 Ok(None) => {
+                                                    persist_mls_best_effort();
                                                     should_push = false;
                                                 }
                                                 Err(e) => {
                                                     body = format!("[błąd MLS: {e}]");
                                                     chat_id = format!("group:{group_id}");
+                                                }
+                                            }
+                                        } else {
+                                            should_push = false;
+                                        }
+                                    }
+                                    WireKind::MlsWelcome { welcome } => {
+                                        if mark_seen(wire.id) {
+                                            match crate::crypto::mls::join_group(&welcome) {
+                                                Ok(gid) => {
+                                                    chat_id = format!("group:{gid}");
+                                                    body =
+                                                        format!("[Dołączono do grupy MLS: {gid}]");
+                                                    crate::state::MLS_GROUP_MEMBERS
+                                                        .write()
+                                                        .entry(gid.clone())
+                                                        .or_default();
+                                                    persist_mls_best_effort();
+                                                    send_ack(&chat_id, wire.id);
+                                                }
+                                                Err(e) => {
+                                                    body = format!("[błąd MLS welcome: {e}]");
+                                                }
+                                            }
+                                        } else {
+                                            should_push = false;
+                                        }
+                                    }
+                                    WireKind::MlsCommit { group_id, commit } => {
+                                        if mark_seen(wire.id) {
+                                            match crate::crypto::mls::receive_group(
+                                                &group_id, &commit,
+                                            ) {
+                                                Ok(_) => {
+                                                    chat_id = format!("group:{group_id}");
+                                                    body = format!(
+                                                        "[Zaktualizowano grupę MLS: {group_id}]"
+                                                    );
+                                                    persist_mls_best_effort();
+                                                    send_ack(&chat_id, wire.id);
+                                                }
+                                                Err(e) => {
+                                                    chat_id = format!("group:{group_id}");
+                                                    body = format!("[błąd MLS commit: {e}]");
                                                 }
                                             }
                                         } else {
@@ -367,6 +434,40 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
     Ok(payload)
 }
 
+pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
+    let wire = WireMessage {
+        id: rand_id(),
+        ts_ms: now_ms(),
+        kind: WireKind::MlsWelcome { welcome },
+    };
+    let plain = bitcode::encode(&wire);
+    let payload = match encrypt_payload_for_peer(&recipient, &plain) {
+        Ok(p) => p,
+        Err(e) => {
+            *NYM_STATUS.write() = e;
+            return false;
+        }
+    };
+    send_raw(&recipient, payload)
+}
+
+pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> bool {
+    let wire = WireMessage {
+        id: rand_id(),
+        ts_ms: now_ms(),
+        kind: WireKind::MlsCommit { group_id, commit },
+    };
+    let plain = bitcode::encode(&wire);
+    let payload = match encrypt_payload_for_peer(&recipient, &plain) {
+        Ok(p) => p,
+        Err(e) => {
+            *NYM_STATUS.write() = e;
+            return false;
+        }
+    };
+    send_raw(&recipient, payload)
+}
+
 pub fn send_group_mixnet_message(
     group_id: impl Into<String>,
     text: impl Into<String>,
@@ -374,7 +475,7 @@ pub fn send_group_mixnet_message(
 ) -> bool {
     let group_id = group_id.into();
     let text = text.into();
-    let mls_ciphertext = match crate::mls_group::send_group(&group_id, text.as_bytes()) {
+    let mls_ciphertext = match crate::crypto::mls::send_group(&group_id, text.as_bytes()) {
         Ok(c) => c,
         Err(e) => {
             *NYM_STATUS.write() = format!("Błąd MLS encrypt: {e}");
@@ -481,4 +582,40 @@ fn start_retry_loop() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_msg_roundtrip() {
+        let w = WireMessage {
+            id: 42,
+            ts_ms: 123,
+            kind: WireKind::Msg("hi".into()),
+        };
+        let b = bitcode::encode(&w);
+        let d: WireMessage = bitcode::decode(&b).unwrap();
+        assert_eq!(d.id, 42);
+        match d.kind {
+            WireKind::Msg(body) => assert_eq!(body, "hi"),
+            _ => panic!("wrong variant"),
+        }
+    }
+
+    #[test]
+    fn wire_ack_roundtrip() {
+        let w = WireMessage {
+            id: 7,
+            ts_ms: 1,
+            kind: WireKind::Ack(42),
+        };
+        let b = bitcode::encode(&w);
+        let d: WireMessage = bitcode::decode(&b).unwrap();
+        match d.kind {
+            WireKind::Ack(id) => assert_eq!(id, 42),
+            _ => panic!("wrong variant"),
+        }
+    }
 }

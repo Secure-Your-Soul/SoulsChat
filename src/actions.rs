@@ -1,5 +1,5 @@
-use crate::e2ee;
-use crate::mls_group;
+use crate::crypto::e2ee;
+use crate::crypto::mls;
 use crate::network;
 use crate::platforms::{PeerId, PlatformKind, WirePacket};
 use crate::state::{NYM_ADDRESS, NYM_STATUS, VERIFIED_PEERS};
@@ -64,10 +64,17 @@ pub enum ChatTarget {
 // Jedna funkcja do UI: podajesz cel i tekst.
 pub fn send(target: &ChatTarget, text: &str) -> bool {
     match target {
-        ChatTarget::Direct(contact) => match contact.platform {
-            PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
-            _ => false, // TODO: router dla innych platform
-        },
+        ChatTarget::Direct(contact) => {
+            if !is_verified(contact) {
+                set_status(
+                    "Ostrzeżenie: kontakt niezweryfikowany (fingerprint). Wysyłam, ale zweryfikuj tożsamość.",
+                );
+            }
+            match contact.platform {
+                PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
+                _ => false, // TODO: router dla innych platform
+            }
+        }
         ChatTarget::Group {
             group_id,
             recipients,
@@ -87,27 +94,103 @@ pub fn send_message(contact: &PeerId, text: &str) -> bool {
     send(&ChatTarget::Direct(contact.clone()), text)
 }
 pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
-    send(
+    let ok = send(
         &ChatTarget::Group {
             group_id: group_id.to_string(),
             recipients,
         },
         text,
-    )
+    );
+    if ok {
+        crate::network::persist_mls_best_effort();
+    }
+    ok
+}
+
+/// Wyślij do grupy MLS używając zapisanych członków (Nym).
+pub fn mls_send_group_auto(group_id: &str, text: &str) -> bool {
+    let members = mls_group_members(group_id);
+    let recipients: Vec<PeerId> = members
+        .into_iter()
+        .map(|a| PeerId {
+            platform: PlatformKind::Nym,
+            address: a,
+        })
+        .collect();
+    send_group(group_id, text, recipients)
 }
 
 // MLS / grupy (niezależne od UI)
 pub fn mls_my_key_package_hex() -> Result<String, String> {
-    mls_group::my_key_package().map(|b| e2ee::to_hex(&b))
+    crate::crypto::mls::my_key_package().map(|b| e2ee::to_hex(&b))
 }
 pub fn mls_create_group(name: &str) -> Result<String, String> {
-    mls_group::create_group(name)
+    let id = crate::crypto::mls::create_group(name)?;
+    crate::state::MLS_GROUP_MEMBERS
+        .write()
+        .entry(id.clone())
+        .or_default();
+    crate::network::persist_mls_best_effort();
+    Ok(id)
+}
+pub fn mls_group_members(group_id: &str) -> Vec<String> {
+    crate::state::MLS_GROUP_MEMBERS
+        .read()
+        .get(group_id)
+        .cloned()
+        .unwrap_or_default()
 }
 pub fn mls_add_member(group_id: &str, key_package_hex: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
     let bytes = e2ee::from_hex(key_package_hex)?;
-    mls_group::add_member(group_id, &bytes)
+    crate::crypto::mls::add_member(group_id, &bytes)
+}
+pub fn mls_add_member_hex(
+    group_id: &str,
+    key_package_hex: &str,
+) -> Result<(String, String), String> {
+    let (commit, welcome) = mls_add_member(group_id, key_package_hex)?;
+    Ok((e2ee::to_hex(&commit), e2ee::to_hex(&welcome)))
 }
 pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
     let bytes = e2ee::from_hex(welcome_hex)?;
-    mls_group::join_group(&bytes)
+    let gid = crate::crypto::mls::join_group(&bytes)?;
+    crate::state::MLS_GROUP_MEMBERS
+        .write()
+        .entry(gid.clone())
+        .or_default();
+    crate::network::persist_mls_best_effort();
+    Ok(gid)
+}
+
+/// Dodaj członka i wyślij mu Welcome przez Nym (auto-flow).
+pub fn mls_add_and_invite_nym(
+    group_id: &str,
+    key_package_hex: &str,
+    recipient_nym: &str,
+) -> Result<(), String> {
+    let (commit, welcome) = mls_add_member(group_id, key_package_hex)?;
+    // wyślij welcome do nowego członka
+    if !network::send_mls_welcome(recipient_nym.to_string(), welcome) {
+        return Err("Nie udało się wysłać MLS Welcome".into());
+    }
+    // rozślij commit do istniejących członków grupy
+    let members = mls_group_members(group_id);
+    for m in members {
+        if m != recipient_nym {
+            let _ = network::send_mls_commit(m, group_id.to_string(), commit.clone());
+        }
+    }
+    // zapisz członka
+    let mut map = crate::state::MLS_GROUP_MEMBERS.write();
+    let entry = map.entry(group_id.to_string()).or_default();
+    if !entry.iter().any(|x| x == recipient_nym) {
+        entry.push(recipient_nym.to_string());
+    }
+    drop(map);
+    crate::network::persist_mls_best_effort();
+    Ok(())
+}
+
+pub fn mls_send_commit_nym(recipient_nym: &str, group_id: &str, commit: Vec<u8>) -> bool {
+    network::send_mls_commit(recipient_nym.to_string(), group_id.to_string(), commit)
 }

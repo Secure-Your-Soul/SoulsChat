@@ -1,4 +1,4 @@
-use crate::e2ee::{self, Identity, PublicBundle};
+use crate::crypto::e2ee::{self, Identity, PublicBundle};
 use bitcode::{Decode, Encode};
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
@@ -280,21 +280,29 @@ fn try_skipped(st: &mut SessionState, env: &RatchetEnvelope) -> Option<Result<Ve
     None
 }
 
+const MAX_SKIP: u32 = 1000;
+const MAX_SKIPPED_KEYS: usize = 2000;
+
 fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
     if st.nr > until {
         return Ok(());
+    }
+    if until - st.nr > MAX_SKIP {
+        return Err("too many skipped messages".into());
     }
     let mut ck = st.recv_chain_key.ok_or("missing recv chain")?;
     while st.nr < until {
         let (ck2, mk) = kdf_chain(&ck);
         ck = ck2;
         if let Some(dh_pub) = st.recv_ratchet_pub {
+            if st.skipped.len() >= MAX_SKIPPED_KEYS {
+                if let Some(k) = st.skipped.keys().next().cloned() {
+                    st.skipped.remove(&k);
+                }
+            }
             st.skipped.insert((dh_pub, st.nr), mk);
         }
         st.nr += 1;
-        if st.skipped.len() > 2000 {
-            break;
-        } // limit
     }
     st.recv_chain_key = Some(ck);
     Ok(())
@@ -361,4 +369,33 @@ pub fn decrypt_message(
 
 pub fn session_fingerprint(st: &SessionState) -> String {
     e2ee::fingerprint_from_parts(&st.peer_x25519_identity, &st.peer_mlkem, &st.peer_ed25519)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crypto::e2ee::Identity;
+
+    #[test]
+    fn ratchet_roundtrip() {
+        let a = Identity::generate();
+        let b = Identity::generate();
+        let b_bundle = b.public_bundle();
+        let mut sa = init_session_as_sender(&a, "b".into(), &b_bundle).unwrap();
+        let msg = b"hello";
+        let env = encrypt_message(&a, "a", &mut sa, msg).unwrap();
+        // receiver init
+        let env_dec: RatchetEnvelope = bitcode::decode(&env).unwrap();
+        let mut sb = init_session_as_receiver(
+            &b,
+            "a".into(),
+            &a.public_bundle(),
+            env_dec.bootstrap_kem_ct.as_ref().unwrap(),
+            env_dec.bootstrap_eph_x25519.as_ref().unwrap(),
+            env_dec.header.dh_pub,
+        )
+        .unwrap();
+        let (_from, pt) = decrypt_message(&b, &mut sb, &env).unwrap();
+        assert_eq!(pt, msg);
+    }
 }

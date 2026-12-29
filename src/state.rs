@@ -1,5 +1,5 @@
-use crate::e2ee::{Identity, PublicBundle};
-use crate::ratchet::SessionState;
+use crate::crypto::e2ee::{Identity, PublicBundle};
+use crate::crypto::ratchet::SessionState;
 use dioxus::prelude::*;
 use std::collections::HashMap;
 use tokio::sync::mpsc;
@@ -30,3 +30,5 @@ pub static VERIFIED_PEERS: GlobalSignal<HashMap<String, bool>> = Signal::global(
 pub static SEEN_MSG_IDS: GlobalSignal<std::collections::HashSet<u64>> =
     Signal::global(std::collections::HashSet::new);
 pub static MLS_GROUPS: GlobalSignal<HashMap<String, Vec<u8>>> = Signal::global(HashMap::new); // group_id_hex -> serialized placeholder/state marker
+pub static MLS_GROUP_MEMBERS: GlobalSignal<HashMap<String, Vec<String>>> =
+    Signal::global(HashMap::new); // group_id_hex -> member nym addresses

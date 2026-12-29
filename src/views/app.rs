@@ -1,4 +1,4 @@
-use crate::e2ee::init_e2ee_default;
+use crate::crypto::e2ee::init_e2ee_default;
 use crate::network::start_mixnet;
 use crate::views::chats::ActiveChatSignal;
 use crate::views::{Navbar, Sites};
@@ -11,7 +11,7 @@ use sys_locale::get_locale;
 use std::sync::Arc;
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
-use crate::database::Store as DbStore;
+use crate::storage::fjall_store::Store as DbStore;
 
 static FAVICON: Asset = asset!("/assets/favicon.ico");
 static APP_CSS: Asset = asset!("/assets/app.css");
@@ -103,7 +103,8 @@ pub fn App() -> Element {
             } else {
                 std::path::PathBuf::from("./data/souls.fjall")
             };
-            let _ = crate::e2ee::load_sessions_from_db(&path);
+            let _ = crate::crypto::e2ee::load_sessions_from_db(&path);
+            crate::network::load_mls_best_effort();
         }
         start_mixnet();
     });

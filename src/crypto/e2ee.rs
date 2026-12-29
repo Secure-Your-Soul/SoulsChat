@@ -328,8 +328,8 @@ impl Identity {
 
 pub fn seal_local(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = XChaCha20Poly1305::new(key.into());
-    let mut nonce = [0u8; 24];
-    OsRng.fill_bytes(&mut nonce);
+    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let nonce = <[u8; 24]>::from(nonce);
     let ct = cipher
         .encrypt(XNonce::from_slice(&nonce), plaintext)
         .map_err(|_| "seal failed".to_string())?;
@@ -451,7 +451,7 @@ pub fn init_e2ee(password: &str) {
         }
         id
     };
-    crate::mls_group::init_mls(&identity.x25519_public_bytes());
+    crate::crypto::mls::init_mls(&identity.x25519_public_bytes());
     *E2EE_IDENTITY.write() = Some(identity);
 }
 
@@ -485,11 +485,35 @@ pub fn persist_sessions_to_db(db_path: &std::path::Path) -> Result<(), String> {
     let sessions = SESSIONS.read().clone();
     let plain = bitcode::encode(&sessions);
     let sealed = seal_local(&key, &plain)?;
-    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     store
         .save(b"e2ee_sessions", &sealed, true)
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn persist_mls_best_effort_to_db(db_path: &std::path::Path) {
+    let key = {
+        let id = E2EE_IDENTITY.read();
+        let Some(id) = id.as_ref() else {
+            return;
+        };
+        id.storage_key()
+    };
+    let _ = crate::crypto::mls::persist_mls_state_to_db(db_path, &key);
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn load_mls_best_effort_from_db(db_path: &std::path::Path) {
+    let key = {
+        let id = E2EE_IDENTITY.read();
+        let Some(id) = id.as_ref() else {
+            return;
+        };
+        id.storage_key()
+    };
+    let _ = crate::crypto::mls::load_mls_state_from_db(db_path, &key);
 }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
@@ -501,13 +525,13 @@ pub fn load_sessions_from_db(db_path: &std::path::Path) -> Result<(), String> {
         };
         id.storage_key()
     };
-    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     let Some(sealed): Option<Vec<u8>> = store.read(b"e2ee_sessions").map_err(|e| e.to_string())?
     else {
         return Ok(());
     };
     let plain = open_local(&key, &sealed)?;
-    let sessions: std::collections::HashMap<String, crate::ratchet::SessionState> =
+    let sessions: std::collections::HashMap<String, crate::crypto::ratchet::SessionState> =
         bitcode::decode(&plain).map_err(|e| e.to_string())?;
     *SESSIONS.write() = sessions;
     Ok(())
