@@ -1,7 +1,24 @@
 use openmls::prelude::*;
 use openmls_basic_credential::SignatureKeyPair;
-use openmls_rust_crypto::OpenMlsRustCrypto;
+use openmls_rust_crypto::RustCrypto;
+use openmls_memory_storage::MemoryStorage;
+use openmls_traits::OpenMlsProvider;
 use tls_codec::{Deserialize as TlsDeserialize, Serialize as TlsSerialize};
+
+#[derive(Default, Debug)]
+pub struct SoulsMlsProvider {
+    crypto: RustCrypto,
+    pub(crate) storage: MemoryStorage,
+}
+
+impl OpenMlsProvider for SoulsMlsProvider {
+    type CryptoProvider = RustCrypto;
+    type RandProvider = RustCrypto;
+    type StorageProvider = MemoryStorage;
+    fn storage(&self) -> &Self::StorageProvider { &self.storage }
+    fn crypto(&self) -> &Self::CryptoProvider { &self.crypto }
+    fn rand(&self) -> &Self::RandProvider { &self.crypto }
+}
 
 // MLS (OpenMLS 0.10) dla grup 1:1 i wieloosobowych.
 // Stan grupy jest trzymany przez provider/storage OpenMLS.
@@ -25,7 +42,7 @@ impl MlsIdentity {
         Self { signer: signature_keys, credential_with_key, ciphersuite }
     }
 
-    pub fn key_package_bytes(&self, provider: &OpenMlsRustCrypto) -> Result<Vec<u8>, String> {
+    pub fn key_package_bytes(&self, provider: &SoulsMlsProvider) -> Result<Vec<u8>, String> {
         let kp = KeyPackage::builder()
             .build(self.ciphersuite, provider, &self.signer, self.credential_with_key.clone())
             .map_err(|e| format!("{e:?}"))?;
@@ -33,7 +50,7 @@ impl MlsIdentity {
     }
 }
 
-fn build_group(provider: &OpenMlsRustCrypto, me: &MlsIdentity, _group_id: &[u8]) -> Result<MlsGroup, String> {
+fn build_group(provider: &SoulsMlsProvider, me: &MlsIdentity, _group_id: &[u8]) -> Result<MlsGroup, String> {
     MlsGroup::builder()
         .ciphersuite(me.ciphersuite)
         .build(provider, &me.signer, me.credential_with_key.clone())
@@ -41,7 +58,7 @@ fn build_group(provider: &OpenMlsRustCrypto, me: &MlsIdentity, _group_id: &[u8])
 }
 
 pub fn add_member_from_key_package(
-    provider: &OpenMlsRustCrypto,
+    provider: &SoulsMlsProvider,
     group: &mut MlsGroup,
     signer: &SignatureKeyPair,
     key_package_bytes: &[u8],
@@ -59,7 +76,7 @@ pub fn add_member_from_key_package(
 }
 
 pub fn join_from_welcome(
-    provider: &OpenMlsRustCrypto,
+    provider: &SoulsMlsProvider,
     welcome_bytes: &[u8],
 ) -> Result<MlsGroup, String> {
     let welcome_in = MlsMessageIn::tls_deserialize(&mut &welcome_bytes[..]).map_err(|e| format!("{e:?}"))?;
@@ -73,12 +90,12 @@ pub fn join_from_welcome(
         .map_err(|e| format!("{e:?}"))
 }
 
-pub fn encrypt_group_message(provider: &OpenMlsRustCrypto, group: &mut MlsGroup, signer: &SignatureKeyPair, plaintext: &[u8]) -> Result<Vec<u8>, String> {
+pub fn encrypt_group_message(provider: &SoulsMlsProvider, group: &mut MlsGroup, signer: &SignatureKeyPair, plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let msg = group.create_message(provider, signer, plaintext).map_err(|e| format!("{e:?}"))?;
     msg.tls_serialize_detached().map_err(|e| format!("{e:?}"))
 }
 
-pub fn decrypt_group_message(provider: &OpenMlsRustCrypto, group: &mut MlsGroup, msg_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
+pub fn decrypt_group_message(provider: &SoulsMlsProvider, group: &mut MlsGroup, msg_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
     let msg_in = MlsMessageIn::tls_deserialize(&mut &msg_bytes[..]).map_err(|e| format!("{e:?}"))?;
     let protocol = match msg_in.extract() {
         MlsMessageBodyIn::PrivateMessage(m) => ProtocolMessage::from(m),
@@ -97,7 +114,7 @@ use std::sync::{Mutex, OnceLock};
 use dioxus::prelude::ReadableExt;
 
 pub struct GroupRuntime {
-    pub provider: OpenMlsRustCrypto,
+    pub provider: SoulsMlsProvider,
     pub identity: MlsIdentity,
     pub groups: HashMap<String, MlsGroup>, // group_id hex
 }
@@ -110,6 +127,11 @@ fn groups() -> &'static Mutex<Option<GroupRuntime>> {
 fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+fn mls_storage_path(db_path: &std::path::Path) -> std::path::PathBuf {
+    db_path.with_file_name("mls_storage.json")
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32]) -> Result<(), String> {
     let g = groups().lock().unwrap();
     let Some(rt) = g.as_ref() else { return Ok(()); };
@@ -119,11 +141,16 @@ pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32])
     let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     store.save(b"mls_group_ids", &sealed, true).map_err(|e| e.to_string())?;
 
-    // zapisz też mapę członków (z globalnego stanu)
+    // zapisz mapę członków (z globalnego stanu)
     let members = crate::state::MLS_GROUP_MEMBERS.read().clone();
     let plain2 = bitcode::encode(&members);
     let sealed2 = crate::crypto::e2ee::seal_local(storage_key, &plain2).map_err(|e| e.to_string())?;
     store.save(b"mls_group_members", &sealed2, true).map_err(|e| e.to_string())?;
+
+    // zapisz pełny storage OpenMLS (grupy/klucze)
+    let path = mls_storage_path(db_path);
+    let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
+    rt.provider.storage.save_to_file(&file).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -141,13 +168,38 @@ pub fn load_mls_state_from_db(db_path: &std::path::Path, storage_key: &[u8;32]) 
             }
         }
     }
+
+    // załaduj storage OpenMLS do providera (jeśli zainicjalizowany)
+    let path = mls_storage_path(db_path);
+    if path.exists() {
+        let file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+        let mut g = groups().lock().unwrap();
+        if let Some(rt) = g.as_mut() {
+            rt.provider.storage.load_from_file(&file).map_err(|e| e.to_string())?;
+            // odtwórz grupy po id
+            for id in &ids {
+                if rt.groups.contains_key(id) { continue; }
+                let gid = openmls::group::GroupId::from_slice(&hex_to_bytes(id).unwrap_or_default());
+                if let Ok(grp) = MlsGroup::load(rt.provider.storage(), &gid) {
+                    if let Some(grp) = grp {
+                        rt.groups.insert(id.clone(), grp);
+                    }
+                }
+            }
+        }
+    }
     Ok(ids)
+}
+
+fn hex_to_bytes(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 { return None; }
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i+2], 16).ok()).collect()
 }
 
 pub fn init_mls(identity_bytes: &[u8]) {
     let mut g = groups().lock().unwrap();
     if g.is_none() {
-        *g = Some(GroupRuntime { provider: OpenMlsRustCrypto::default(), identity: MlsIdentity::new(identity_bytes), groups: HashMap::new() });
+        *g = Some(GroupRuntime { provider: SoulsMlsProvider::default(), identity: MlsIdentity::new(identity_bytes), groups: HashMap::new() });
     }
 }
 
