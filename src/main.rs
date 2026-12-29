@@ -1,10 +1,10 @@
 use crate::views::App;
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
-mod database;
-mod e2ee;
-mod ratchet;
-mod mls_group;
+mod storage;
+#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
+mod storage { pub mod fjall_store {} } // placeholder; not used
+mod crypto;
 mod actions;
 mod platforms;
 mod network;

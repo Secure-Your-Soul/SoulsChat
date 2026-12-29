@@ -13,7 +13,7 @@ fn sessions_db_path() -> PathBuf {
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 fn persist_sessions_best_effort() {
-    let _ = crate::e2ee::persist_sessions_to_db(&sessions_db_path());
+    let _ = crate::crypto::e2ee::persist_sessions_to_db(&sessions_db_path());
 }
 #[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
 fn persist_sessions_best_effort() {}
@@ -70,8 +70,8 @@ fn start_transport_backend(storage_dir: PathBuf, mut cmd_rx: mpsc::UnboundedRece
         });
     });
 }
-use crate::e2ee;
-use crate::ratchet;
+use crate::crypto::e2ee;
+use crate::crypto::ratchet;
 use crate::state::{ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES, SEEN_MSG_IDS, SESSIONS};
 use dioxus::prelude::{spawn, ReadableExt, WritableExt};
 use bitcode::{Decode, Encode};
@@ -216,7 +216,7 @@ pub fn start_mixnet() {
                                     }
                                     WireKind::GroupMsg { group_id, mls_ciphertext } => {
                                         if mark_seen(wire.id) {
-                                            match crate::mls_group::receive_group(&group_id, &mls_ciphertext) {
+                                            match crate::crypto::mls::receive_group(&group_id, &mls_ciphertext) {
                                                 Ok(Some(pt)) => { chat_id = format!("group:{group_id}"); body = String::from_utf8_lossy(&pt).to_string(); send_ack(&chat_id, wire.id); }
                                                 Ok(None) => { should_push = false; }
                                                 Err(e) => { body = format!("[błąd MLS: {e}]"); chat_id = format!("group:{group_id}"); }
@@ -272,7 +272,7 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
 pub fn send_group_mixnet_message(group_id: impl Into<String>, text: impl Into<String>, recipients: Vec<String>) -> bool {
     let group_id = group_id.into();
     let text = text.into();
-    let mls_ciphertext = match crate::mls_group::send_group(&group_id, text.as_bytes()) {
+    let mls_ciphertext = match crate::crypto::mls::send_group(&group_id, text.as_bytes()) {
         Ok(c) => c,
         Err(e) => { *NYM_STATUS.write() = format!("Błąd MLS encrypt: {e}"); return false; }
     };
