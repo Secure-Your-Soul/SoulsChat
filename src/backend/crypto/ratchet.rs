@@ -140,7 +140,7 @@ fn signed_msg(env: &RatchetEnvelope, header: &RatchetHeader) -> Vec<u8> {
     msg
 }
 
-pub fn init_session_as_sender(me: &Identity, peer_nym: String, peer: &PublicBundle) -> Result<SessionState, String> {
+pub fn init_session_as_sender(_me: &Identity, peer_nym: String, peer: &PublicBundle) -> Result<SessionState, String> {
     e2ee::verify_public_bundle(peer)?;
 
     let (eph_priv, eph_pub) = rand_x25519();

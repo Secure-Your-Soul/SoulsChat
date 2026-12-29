@@ -87,7 +87,7 @@ fn start_transport_backend(storage_dir: PathBuf, mut cmd_rx: mpsc::UnboundedRece
 use crate::crypto::e2ee;
 use crate::crypto::ratchet;
 use crate::state::{ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES, SEEN_MSG_IDS, SESSIONS};
-use dioxus::prelude::{spawn, ReadableExt, WritableExt};
+use dioxus::prelude::{spawn, ReadableExt};
 use bitcode::{Decode, Encode};
 use rand_core::{OsRng, RngCore};
 use std::collections::HashMap;

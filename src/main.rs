@@ -1,16 +1,20 @@
 use crate::views::App;
 
 // Backend (logika, crypto, sieć, storage)
+#[allow(dead_code)]
 #[path = "backend/actions.rs"]
 mod actions;
 #[path = "backend/state.rs"]
 mod state;
 #[path = "backend/network.rs"]
 mod network;
+#[allow(dead_code)]
 #[path = "backend/crypto/mod.rs"]
 mod crypto;
+#[allow(dead_code)]
 #[path = "backend/platforms/mod.rs"]
 mod platforms;
+#[allow(dead_code)]
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 #[path = "backend/storage/mod.rs"]
 mod storage;

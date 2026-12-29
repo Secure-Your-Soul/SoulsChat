@@ -333,7 +333,7 @@ pub fn from_hex(s: &str) -> Result<Vec<u8>, String> {
 }
 
 use crate::state::{E2EE_IDENTITY, PEER_BUNDLES, SESSIONS};
-use dioxus::prelude::{ReadableExt, WritableExt};
+use dioxus::prelude::ReadableExt;
 use std::path::PathBuf;
 
 fn e2ee_identity_path() -> PathBuf {

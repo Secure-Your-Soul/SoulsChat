@@ -1,9 +1,8 @@
 use crate::crypto::e2ee;
-use crate::crypto::mls;
 use crate::network;
-use crate::platforms::{PeerId, PlatformKind, WirePacket};
+use crate::platforms::{PeerId, PlatformKind};
 use crate::state::{NYM_ADDRESS, NYM_STATUS, VERIFIED_PEERS};
-use dioxus::prelude::{ReadableExt, WritableExt};
+use dioxus::prelude::ReadableExt;
 
 // Gotowce pod UI: UI wybiera platformę/adres, a reszta idzie tym samym API.
 
