@@ -113,23 +113,23 @@ dx serve --platform web
 
 ```text
 src/
-├─ main.rs             # App entrypoint
-├─ actions.rs          # UI-ready actions (simple API for UI)
-├─ network.rs          # Message flow / wire / ack / retry
-├─ state.rs            # App state
+├─ main.rs             # Einstiegspunkt der App
+├─ actions.rs          # UI-Aktionen (einfache API für UI)
+├─ network.rs          # Nachrichtenfluss / Wire / Ack / Retry
+├─ state.rs            # App-Zustand
 ├─ crypto/
-│  ├─ e2ee.rs          # Identity, encryption, signatures
-│  ├─ ratchet.rs       # 1:1 Double Ratchet session layer
-│  └─ mls.rs           # MLS group support
+│  ├─ e2ee.rs          # Identität, Verschlüsselung, Signaturen
+│  ├─ ratchet.rs       # 1:1 Double-Ratchet-Sitzungsschicht
+│  └─ mls.rs           # MLS-Gruppenunterstützung
 ├─ platforms/
-│  ├─ mod.rs           # Shared platform interface / router
-│  ├─ nym.rs           # Nym adapter
-│  ├─ matrix.rs        # Matrix adapter (slot)
-│  └─ reticulum.rs     # Reticulum adapter (slot)
+│  ├─ mod.rs           # Gemeinsame Plattform-Schnittstelle / Router
+│  ├─ nym.rs           # Nym-Adapter
+│  ├─ matrix.rs        # Matrix-Adapter (Slot)
+│  └─ reticulum.rs     # Reticulum-Adapter (Slot)
 ├─ storage/
-│  └─ fjall_store.rs   # Local Fjall storage
-├─ components/         # UI components
-└─ views/              # App views
+│  └─ fjall_store.rs   # Lokaler Fjall-Speicher
+├─ components/         # UI-Komponenten
+└─ views/              # App-Ansichten
 ```
 
 ## Lizenz
