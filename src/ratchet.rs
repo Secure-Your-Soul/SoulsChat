@@ -232,17 +232,23 @@ fn try_skipped(st: &mut SessionState, env: &RatchetEnvelope) -> Option<Result<Ve
     None
 }
 
+const MAX_SKIP: u32 = 1000;
+const MAX_SKIPPED_KEYS: usize = 2000;
+
 fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
     if st.nr > until { return Ok(()); }
+    if until - st.nr > MAX_SKIP { return Err("too many skipped messages".into()); }
     let mut ck = st.recv_chain_key.ok_or("missing recv chain")?;
     while st.nr < until {
         let (ck2, mk) = kdf_chain(&ck);
         ck = ck2;
         if let Some(dh_pub) = st.recv_ratchet_pub {
+            if st.skipped.len() >= MAX_SKIPPED_KEYS {
+                if let Some(k) = st.skipped.keys().next().cloned() { st.skipped.remove(&k); }
+            }
             st.skipped.insert((dh_pub, st.nr), mk);
         }
         st.nr += 1;
-        if st.skipped.len() > 2000 { break; } // limit
     }
     st.recv_chain_key = Some(ck);
     Ok(())
