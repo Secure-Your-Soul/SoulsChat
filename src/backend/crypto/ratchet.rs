@@ -367,9 +367,7 @@ fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// # Errors
-/// Returns an error if the operation fails.
-fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) -> Result<(), String> {
+fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) {
     st.pn = st.ns;
     st.ns = 0;
     st.nr = 0;
@@ -390,7 +388,6 @@ fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) -> Result<(), Strin
     dh_out2.zeroize();
     st.root_key = rk2;
     st.send_chain_key = Some(send_ck);
-    Ok(())
 }
 
 fn rotate_header_keys(st: &mut SessionState) {
@@ -435,7 +432,7 @@ pub fn decrypt_message(
         if st.recv_chain_key.is_some() {
             skip_message_keys(st, header.pn)?;
         }
-        dh_ratchet(st, &header)?;
+        dh_ratchet(st, &header);
         if used_next_hk {
             rotate_header_keys(st);
         }
