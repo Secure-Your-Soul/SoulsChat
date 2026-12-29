@@ -76,6 +76,8 @@ impl Identity {
         }
     }
 
+    /// # Errors
+    /// Returns an error if the operation fails.
     fn from_seed(seed: IdentitySeed) -> Result<Self, String> {
         let x_secret = X25519Secret::from(seed.x25519);
         let x_public = X25519PublicKey::from(&x_secret);
@@ -104,6 +106,8 @@ impl Identity {
         }
     }
 
+    /// # Errors
+    /// Returns an error if the operation fails.
     pub fn to_encrypted_bytes(&self, password: &str) -> Result<Vec<u8>, String> {
         let mut salt = [0u8; 16];
         let mut nonce = [0u8; 24];
@@ -129,6 +133,8 @@ impl Identity {
         }))
     }
 
+    /// # Errors
+    /// Returns an error if the operation fails.
     pub fn from_encrypted_bytes(bytes: &[u8], password: &str) -> Result<Self, String> {
         let file: EncryptedIdentityFile = bitcode::decode(bytes).map_err(|e| e.to_string())?;
         if file.ver != 1 {
@@ -199,6 +205,8 @@ fn derive_key(x_ss: &[u8; 32], kem_ss: &[u8]) -> [u8; 32] {
     key
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn verify_public_bundle(bundle: &PublicBundle) -> Result<(), String> {
     let vk =
         VerifyingKey::from_bytes(&bundle.ed25519).map_err(|_| "invalid ed25519 key".to_string())?;
@@ -207,6 +215,8 @@ pub fn verify_public_bundle(bundle: &PublicBundle) -> Result<(), String> {
         .map_err(|_| "invalid bundle signature".to_string())
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn encrypt_for(
     peer: &PublicBundle,
     me: &Identity,
@@ -250,6 +260,8 @@ pub fn encrypt_for(
     Ok(bitcode::encode(&env))
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn decrypt_with(me: &Identity, payload: &[u8]) -> Result<Vec<u8>, String> {
     let env: Envelope = bitcode::decode(payload).map_err(|e| e.to_string())?;
     if env.ver != 2 {
@@ -278,6 +290,8 @@ pub fn decrypt_with(me: &Identity, payload: &[u8]) -> Result<Vec<u8>, String> {
         .map_err(|_| "decrypt failed".to_string())
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn kem_encapsulate(peer_mlkem: &[u8]) -> Result<([u8; 32], Vec<u8>), String> {
     let peer_kem = mlkem1024::PublicKey::from_bytes(peer_mlkem)
         .map_err(|_| "invalid ML-KEM public key".to_string())?;
@@ -288,6 +302,8 @@ pub fn kem_encapsulate(peer_mlkem: &[u8]) -> Result<([u8; 32], Vec<u8>), String>
     Ok((ss, kem_ct.as_bytes().to_vec()))
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn kem_decapsulate(me: &Identity, kem_ct_bytes: &[u8]) -> Result<[u8; 32], String> {
     let kem_ct = mlkem1024::Ciphertext::from_bytes(kem_ct_bytes)
         .map_err(|_| "invalid ML-KEM ciphertext".to_string())?;
@@ -303,6 +319,8 @@ pub fn sign_with_identity(me: &Identity, msg: &[u8]) -> Vec<u8> {
     me.sign.sign(msg).to_bytes().to_vec()
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn verify_ed25519(pubkey: &[u8; 32], msg: &[u8], sig_bytes: &[u8]) -> Result<(), String> {
     let vk = VerifyingKey::from_bytes(pubkey).map_err(|_| "invalid ed25519 key".to_string())?;
     let sig = Signature::from_slice(sig_bytes).map_err(|_| "invalid signature".to_string())?;
@@ -335,6 +353,8 @@ impl Identity {
     }
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn seal_local(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = XChaCha20Poly1305::new(key.into());
     let mut nonce = [0u8; 24];
@@ -348,6 +368,8 @@ pub fn seal_local(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn open_local(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
     if data.len() < 24 {
         return Err("sealed data too short".into());
@@ -359,6 +381,8 @@ pub fn open_local(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
         .map_err(|_| "open failed".to_string())
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn decode_public_bundle(bytes: &[u8]) -> Result<PublicBundle, String> {
     let b: PublicBundle = bitcode::decode(bytes).map_err(|e| e.to_string())?;
     verify_public_bundle(&b)?;
@@ -392,6 +416,8 @@ pub fn to_hex(bytes: &[u8]) -> String {
     out
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn from_hex(s: &str) -> Result<Vec<u8>, String> {
     let s = s.trim();
     if s.len() % 2 != 0 {
@@ -457,6 +483,8 @@ pub fn export_my_bundle_bytes() -> Option<Vec<u8>> {
         .map(Identity::public_bundle_bytes)
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn import_peer_bundle(nym_address: impl Into<String>, bytes: &[u8]) -> Result<(), String> {
     let bundle = decode_public_bundle(bytes)?;
     PEER_BUNDLES.write().insert(nym_address.into(), bundle);
@@ -464,6 +492,8 @@ pub fn import_peer_bundle(nym_address: impl Into<String>, bytes: &[u8]) -> Resul
 }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn persist_sessions_to_db(db_path: &std::path::Path) -> Result<(), String> {
     let key = {
         let id = E2EE_IDENTITY.read();
@@ -507,6 +537,8 @@ pub fn load_mls_best_effort_from_db(db_path: &std::path::Path) {
 }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn load_sessions_from_db(db_path: &std::path::Path) -> Result<(), String> {
     let key = {
         let id = E2EE_IDENTITY.read();

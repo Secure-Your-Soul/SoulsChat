@@ -11,12 +11,16 @@ pub struct Store {
 }
 
 impl Store {
+    /// # Errors
+    /// Returns an error if the operation fails.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Box<dyn std::error::Error>> {
         let db = Database::builder(path.as_ref()).open()?;
         let keyspace = db.keyspace("data", KeyspaceCreateOptions::default)?;
         Ok(Self { db, keyspace })
     }
 
+    /// # Errors
+    /// Returns an error if the operation fails.
     pub fn save<T: Encode>(
         &self,
         key: &[u8],
@@ -47,6 +51,8 @@ impl Store {
         Ok(())
     }
 
+    /// # Errors
+    /// Returns an error if the operation fails.
     pub fn read<T: for<'a> Decode<'a>>(
         &self,
         key: &[u8],

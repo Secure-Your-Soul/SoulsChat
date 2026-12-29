@@ -3,6 +3,11 @@ name = "Souls"
 version = "0.1.0"
 authors = ["Denis Kontek <deniskontek@securesouls.com>"]
 edition = "2024"
+description = "Local-first E2EE messenger over Nym"
+license = "LicenseRef-Souls-1.0"
+repository = "https://github.com/Secure-Your-Soul/SoulsChat"
+keywords = ["chat", "e2ee", "nym", "mls", "privacy"]
+categories = ["network-programming", "cryptography"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
