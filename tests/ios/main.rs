@@ -1,7 +1,6 @@
-// Testy specyficzne dla iOS.
+// Testy specyficzne dla ios.
 
 #[test]
 fn ios_cfg_compiles() {
-    let is_ios = cfg!(target_os = "ios");
-    assert!(is_ios || !is_ios);
+    let _ = cfg!(target_os = "ios");
 }

@@ -1,7 +1,6 @@
-// Testy specyficzne dla Web/WASM.
+// Testy specyficzne dla web.
 
 #[test]
 fn web_cfg_compiles() {
-    let is_wasm = cfg!(target_arch = "wasm32");
-    assert!(is_wasm || !is_wasm);
+    let _ = cfg!(target_arch = "wasm32");
 }
