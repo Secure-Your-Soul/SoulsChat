@@ -61,7 +61,7 @@ impl Identity {
     pub fn generate() -> Self {
         let x_secret = X25519Secret::random_from_rng(OsRng);
         let x_public = X25519PublicKey::from(&x_secret);
-        let (kem_pk, kem_sk) = mlkem1024::keypair();
+        let (kem_public, kem_secret) = mlkem1024::keypair();
         let mut ed_seed = [0u8; 32];
         OsRng.fill_bytes(&mut ed_seed);
         let sign = SigningKey::from_bytes(&ed_seed);
@@ -69,8 +69,8 @@ impl Identity {
         Self {
             x_secret,
             x_public,
-            kem_pk,
-            kem_sk,
+            kem_pk: kem_public,
+            kem_sk: kem_secret,
             sign,
             verify,
         }
@@ -78,20 +78,20 @@ impl Identity {
 
     /// # Errors
     /// Returns an error if the operation fails.
-    fn from_seed(seed: IdentitySeed) -> Result<Self, String> {
+    fn from_seed(seed: &IdentitySeed) -> Result<Self, String> {
         let x_secret = X25519Secret::from(seed.x25519);
         let x_public = X25519PublicKey::from(&x_secret);
-        let kem_pk = mlkem1024::PublicKey::from_bytes(&seed.mlkem_pk)
+        let kem_public = mlkem1024::PublicKey::from_bytes(&seed.mlkem_pk)
             .map_err(|_| "invalid ML-KEM public key".to_string())?;
-        let kem_sk = mlkem1024::SecretKey::from_bytes(&seed.mlkem_sk)
+        let kem_secret = mlkem1024::SecretKey::from_bytes(&seed.mlkem_sk)
             .map_err(|_| "invalid ML-KEM secret key".to_string())?;
         let sign = SigningKey::from_bytes(&seed.ed25519);
         let verify = sign.verifying_key();
         Ok(Self {
             x_secret,
             x_public,
-            kem_pk,
-            kem_sk,
+            kem_pk: kem_public,
+            kem_sk: kem_secret,
             sign,
             verify,
         })
@@ -149,7 +149,7 @@ impl Identity {
             .decrypt(XNonce::from_slice(&file.nonce), file.ct.as_ref())
             .map_err(|_| "wrong password or corrupted identity".to_string())?;
         let seed: IdentitySeed = bitcode::decode(&plain).map_err(|e| e.to_string())?;
-        Self::from_seed(seed)
+        Self::from_seed(&seed)
     }
 
     #[must_use]
@@ -427,9 +427,10 @@ pub fn from_hex(s: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(bytes.len() / 2);
     let mut i = 0;
     while i < bytes.len() {
-        let h = (bytes[i] as char).to_digit(16).ok_or("invalid hex")? as u8;
-        let l = (bytes[i + 1] as char).to_digit(16).ok_or("invalid hex")? as u8;
-        out.push((h << 4) | l);
+        let hi = (bytes[i] as char).to_digit(16).ok_or("invalid hex")?;
+        let lo = (bytes[i + 1] as char).to_digit(16).ok_or("invalid hex")?;
+        let byte = u8::try_from((hi << 4) | lo).map_err(|_| "invalid hex")?;
+        out.push(byte);
         i += 2;
     }
     Ok(out)
@@ -471,7 +472,7 @@ pub fn init_e2ee(password: &str) {
         }
         id
     };
-    crate::crypto::mls::init_mls(&identity.x25519_public_bytes());
+    let _ = crate::crypto::mls::init_mls(&identity.x25519_public_bytes());
     *E2EE_IDENTITY.write() = Some(identity);
 }
 

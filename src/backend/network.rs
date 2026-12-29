@@ -429,7 +429,7 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
     let me = id_guard.as_ref().ok_or("Brak tożsamości E2EE")?;
     let my_nym = NYM_ADDRESS.read().clone();
 
-    let mut sessions = SESSIONS.read().clone();
+    let mut sessions = SESSIONS.write();
     if !sessions.contains_key(to) {
         let st = ratchet::init_session_as_sender(me, to.to_string(), &peer)
             .map_err(|e| format!("Błąd inicjalizacji sesji: {e}"))?;
@@ -438,7 +438,6 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
     let st = sessions.get_mut(to).ok_or("Brak sesji")?;
     let payload = ratchet::encrypt_message(me, &my_nym, st, plaintext)
         .map_err(|e| format!("Błąd szyfrowania: {e}"))?;
-    SESSIONS.write().insert(to.to_string(), st.clone());
     Ok(payload)
 }
 
@@ -457,19 +456,20 @@ pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
             return false;
         }
     };
+    let to = recipient.clone();
     pending()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(
             wire.id,
             PendingMsg {
-                to: recipient.clone(),
+                to: to.clone(),
                 payload: payload.clone(),
                 attempts: 1,
                 last_sent: Instant::now(),
             },
         );
-    send_raw(&recipient, payload)
+    send_raw(&to, payload)
 }
 
 #[must_use]
@@ -487,19 +487,20 @@ pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> 
             return false;
         }
     };
+    let to = recipient.clone();
     pending()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(
             wire.id,
             PendingMsg {
-                to: recipient.clone(),
+                to: to.clone(),
                 payload: payload.clone(),
                 attempts: 1,
                 last_sent: Instant::now(),
             },
         );
-    send_raw(&recipient, payload)
+    send_raw(&to, payload)
 }
 
 pub fn send_group_mixnet_message(
