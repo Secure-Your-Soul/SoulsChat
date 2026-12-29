@@ -1,32 +1,62 @@
 use crate::e2ee;
 use crate::mls_group;
 use crate::network;
+use crate::platforms::{PeerId, PlatformKind, WirePacket};
 use crate::state::{NYM_ADDRESS, NYM_STATUS, VERIFIED_PEERS};
 use dioxus::prelude::{ReadableExt, WritableExt};
 
-// Gotowce pod UI (łatwe do podpięcia pod dowolny przycisk/komponent).
+// Gotowce pod UI: UI wybiera platformę/adres, a reszta idzie tym samym API.
 
-pub fn my_nym_address() -> String { NYM_ADDRESS.read().clone() }
+pub fn peer(platform: PlatformKind, address: impl Into<String>) -> PeerId {
+    PeerId { platform, address: address.into() }
+}
+
+pub fn my_address(platform: &PlatformKind) -> String {
+    match platform {
+        PlatformKind::Nym => NYM_ADDRESS.read().clone(),
+        _ => String::new(), // TODO: adresy innych platform
+    }
+}
+
 pub fn status() -> String { NYM_STATUS.read().clone() }
 pub fn set_status(msg: impl Into<String>) { *NYM_STATUS.write() = msg.into(); }
 
-pub fn copyable_my_e2ee_key_hex() -> Result<String, String> {
+pub fn export_e2ee_key_hex() -> Result<String, String> {
     e2ee::export_my_bundle_bytes().map(|b| e2ee::to_hex(&b)).ok_or_else(|| "Brak tożsamości E2EE".into())
 }
 
-pub fn import_contact_e2ee_key(nym: &str, hex: &str) -> Result<String, String> {
-    let bytes = e2ee::from_hex(hex)?;
+pub fn import_contact_key(contact: &PeerId, key_hex: &str) -> Result<String, String> {
+    let bytes = e2ee::from_hex(key_hex)?;
     let bundle = e2ee::decode_public_bundle(&bytes)?;
     let fp = e2ee::fingerprint_bundle(&bundle);
-    e2ee::import_peer_bundle(nym.to_string(), &bytes)?;
+    e2ee::import_peer_bundle(contact.address.clone(), &bytes)?;
     Ok(fp)
 }
 
-pub fn mark_contact_verified(nym: &str) { VERIFIED_PEERS.write().insert(nym.to_string(), true); }
-pub fn is_contact_verified(nym: &str) -> bool { VERIFIED_PEERS.read().get(nym).copied().unwrap_or(false) }
+pub fn mark_verified(contact: &PeerId) { VERIFIED_PEERS.write().insert(contact.address.clone(), true); }
+pub fn is_verified(contact: &PeerId) -> bool { VERIFIED_PEERS.read().get(&contact.address).copied().unwrap_or(false) }
 
-pub fn send_chat(to_nym: &str, text: &str) -> bool { network::send_mixnet_message(to_nym, text) }
+// Jedna funkcja do wysyłki: UI podaje cel + tekst, platforma dobiera się z PeerId.
+pub fn send_message(contact: &PeerId, text: &str) -> bool {
+    match contact.platform {
+        PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
+        _ => {
+            // Docelowo: network::send_encrypted_via_router(contact, text)
+            let _ = (contact, text);
+            false
+        }
+    }
+}
 
+pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
+    let nym_recipients: Vec<String> = recipients.into_iter()
+        .filter(|p| p.platform == PlatformKind::Nym)
+        .map(|p| p.address)
+        .collect();
+    network::send_group_mixnet_message(group_id, text, nym_recipients)
+}
+
+// MLS / grupy (niezależne od UI)
 pub fn mls_my_key_package_hex() -> Result<String, String> { mls_group::my_key_package().map(|b| e2ee::to_hex(&b)) }
 pub fn mls_create_group(name: &str) -> Result<String, String> { mls_group::create_group(name) }
 pub fn mls_add_member(group_id: &str, key_package_hex: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
@@ -34,7 +64,4 @@ pub fn mls_add_member(group_id: &str, key_package_hex: &str) -> Result<(Vec<u8>,
 }
 pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
     let bytes = e2ee::from_hex(welcome_hex)?; mls_group::join_group(&bytes)
-}
-pub fn mls_send_group(group_id: &str, text: &str, recipients: Vec<String>) -> bool {
-    network::send_group_mixnet_message(group_id, text, recipients)
 }
