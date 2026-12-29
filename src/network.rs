@@ -2,6 +2,23 @@ use std::path::PathBuf;
 use tokio::sync::mpsc;
 use crate::platforms::{NymAdapter, PlatformCommand, PlatformEvent, PlatformKind, PeerId, TransportAdapter, WirePacket};
 
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+fn sessions_db_path() -> PathBuf {
+    if let Some(proj_dirs) = directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME) {
+        proj_dirs.data_local_dir().join("souls.fjall")
+    } else {
+        PathBuf::from("./data/souls.fjall")
+    }
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+fn persist_sessions_best_effort() {
+    let _ = crate::e2ee::persist_sessions_to_db(&sessions_db_path());
+}
+#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
+fn persist_sessions_best_effort() {}
+
+
 #[derive(Debug, Clone)]
 pub enum NetCommand {
     SendMessage { to: String, payload: Vec<u8> },
@@ -136,6 +153,7 @@ pub fn start_mixnet() {
                                 let cid = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
                                 decrypted_bytes = Some((cid.clone(), bytes));
                                 SESSIONS.write().insert(peer_addr.clone(), st.clone());
+                                persist_sessions_best_effort();
                                 handled = true;
                                 break;
                             }
@@ -154,6 +172,7 @@ pub fn start_mixnet() {
                                                         let cid = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
                                                         decrypted_bytes = Some((cid, bytes));
                                                         SESSIONS.write().insert(peer_addr.clone(), st);
+                                                        persist_sessions_best_effort();
                                                         handled = true;
                                                     }
                                                 }
