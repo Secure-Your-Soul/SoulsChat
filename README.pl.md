@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSoulsChat&size=square&mode=dark&font=geist&subtitle=Komunikator+privacy-first+w+Rust+%2B+Dioxus.+Transport+Nym%2C+eksperymenty+E2EE+i+MLS+%28dev%2FWIP%29.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
+![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSoulsChat&size=square&mode=dark&font=geist&subtitle=Prywatny+komunikator+w+Rust%3A+transport+Nym+mixnet+i+szyfrowanie+end-to-end+nowoczesn%C4%85+kryptografi%C4%85.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
 
 [![GitHub Stars](https://www.shieldcn.dev/github/stars/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/stargazers)
 [![GitHub Forks](https://www.shieldcn.dev/github/forks/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/forks)
@@ -35,31 +35,86 @@
 
 </div>
 
-**Prywatny komunikator tworzony otwarcie.** Souls to komunikator privacy-first
-w aktywnym rozwoju: local-first, natywnie w Rust i zaprojektowany pod anonimowy
-transport oraz szyfrowanie end-to-end.
+**Souls** to prywatny komunikator do bezpiecznej komunikacji. Jest zbudowany w
+Rust, działa na desktopie, mobile i web (Dioxus 0.7) i został zaprojektowany
+tak, aby chronić zarówno treść wiadomości, jak i metadane komunikacji.
 
-> **Status: dev / WIP.** API, protokół i UI szybko się zmieniają.
+Souls działa w modelu local-first: tożsamości i dane rozmów pozostają na
+Twoim urządzeniu. Wiadomości są szyfrowane end-to-end i przesyłane przez
+**Nym mixnet**, co pomaga chronić informację, kto z kim się komunikuje. Nie ma
+centralnego serwera czatu zbierającego rozmowy, a Souls nie zbiera **żadnych
+danych użytkowników**.
 
-Zbudowany w Rust + [Dioxus 0.7](https://dioxuslabs.com) na desktop, mobile i web.
+**Stos bezpieczeństwa:** hybryda X25519 + ML-KEM-1024 (gotowość post-quantum),
+XChaCha20-Poly1305, BLAKE3, podpisy Ed25519, sesje 1:1 Double Ratchet
+(PFS/PCS) oraz OpenMLS dla grup.
 
-## Co jest teraz w dev
+## Dlaczego Souls?
 
-- Aplikacja **Dioxus 0.7** (desktop/mobile/web)
-- Integracja transportu **Nym mixnet**
-- Eksperymenty **E2EE**: hybryda X25519 + ML-KEM, XChaCha20-Poly1305, BLAKE3 KDF, podpisy Ed25519
-- Warstwa sesji 1:1 **Double Ratchet** (kierunek PFS/PCS, WIP)
-- Szkielet grup **OpenMLS** (WIP)
-- Lokalny zapis stanu w **Fjall** (szyfrowane dane, WIP)
-- Warstwa adapterów platform do podpinania komunikatorów/transportów (Nym teraz, sloty Matrix/Reticulum)
+- **Brak centralnego serwera czatu.** Brak firmowej bazy kont i brak firmowego
+  magazynu wiadomości.
+- **Bez numeru telefonu i bez e-maila.** Twoja tożsamość jest kryptograficzna.
+- **Anonimowy transport.** Nym mixnet ukrywa, kto z kim rozmawia i ogranicza
+  wyciek metadanych.
+- **Szyfrowanie end-to-end.** Wiadomości są szyfrowane zanim opuszczą urządzenie.
+- **Forward secrecy / post-compromise security.** Sesje 1:1 używają warstwy
+  Double Ratchet (PFS/PCS) na bazie hybrydowego uzgodnienia kluczy.
+- **Hybryda post-quantum ready.** X25519 jest łączony z ML-KEM-1024.
+- **Local-first.** Dane zostają na Twoim urządzeniu; stan lokalny jest
+  przechowywany w Fjall.
+- **0 zbierania danych.** Bez telemetrii, bez analityki, bez reklam, bez
+  profilowania.
+- **Zbudowany w Rust.** Natywny, audytowalny kod z nowoczesnym UI.
+
+## Funkcje
+
+- Czaty 1:1 przez Nym mixnet
+- Wiadomości E2EE (hybryda X25519 + ML-KEM-1024, XChaCha20-Poly1305)
+- Podpisy Ed25519 i weryfikacja fingerprintów kluczy
+- Warstwa sesji 1:1 Double Ratchet (PFS/PCS)
+- Obsługa grup MLS (OpenMLS)
+- Lokalny szyfrowany zapis stanu aplikacji/sesji (Fjall)
+- Wymiana kluczy/kontaktów przez QR
+- Aplikacja wieloplatformowa: desktop, mobile, web
+- Architektura adapterów platform (sloty Nym, Matrix, Reticulum)
+
+## Prywatność i bezpieczeństwo
+
+- **Szyfrowanie end-to-end:** treść wiadomości jest czytelna tylko dla
+  uczestników rozmowy.
+- **Kryptografia hybrydowa:** klasyczne + post-quantum uzgadnianie kluczy
+  (X25519 + ML-KEM-1024).
+- **AEAD:** XChaCha20-Poly1305 do szyfrowania uwierzytelnionego.
+- **Wyprowadzanie kluczy:** BLAKE3 derive_key.
+- **Tożsamość/podpisy:** Ed25519.
+- **Prywatność transportu:** Nym mixnet chroni metadane sieciowe.
+- **Local-first:** brak centralnej historii wiadomości po stronie serwera.
+- **Brak zbierania danych:** Souls nie zbiera i nie sprzedaje danych
+  użytkowników.
+
+## Jak to działa
+
+1. Aplikacja tworzy lokalną tożsamość kryptograficzną.
+2. Kontakty wymieniają klucze (QR/bundle) i weryfikują fingerprinty.
+3. Ustanawiana jest bezpieczna sesja (hybrydowe uzgodnienie kluczy + ratchet dla 1:1).
+4. Wiadomości są szyfrowane lokalnie i wysyłane przez Nym mixnet.
+5. Odbiorca odszyfrowuje lokalnie; stan jest przechowywany na urządzeniu.
+
+## Plan rozwoju
+
+- Pełne flow grup MLS i UX grup
+- Więcej adapterów transportu (Matrix, Reticulum i inne)
+- Lepsza weryfikacja kontaktów i UX zaufania
+- Szyfrowane backupy/eksport
+- Dopracowanie mobile i buildy release
 
 ## Build ze źródeł
 
 Wymagania: Rust stable i Dioxus CLI (`dx`).
 
 ```bash
-dx serve --platform desktop   # aplikacja desktop
-dx serve --platform web       # podgląd web
+dx serve --platform desktop
+dx serve --platform web
 ```
 
 ## Struktura projektu
@@ -75,11 +130,6 @@ src/
 ├─ components/         # Komponenty UI
 └─ views/              # Widoki aplikacji
 ```
-
-## Bezpieczeństwo
-
-Souls jest eksperymentalny i **nie przeszedł audytu**. Nie używaj go jeszcze do
-komunikacji wysokiego ryzyka.
 
 ## Licencja
 
