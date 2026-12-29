@@ -1,5 +1,5 @@
 use crate::components::{ChatAvatar, ChatsStory};
-use crate::views::{ChatWindow, AddContact};
+use crate::views::{AddContact, ChatWindow};
 use dioxus::prelude::*;
 use std::collections::HashMap;
 
@@ -108,13 +108,15 @@ pub fn Chats() -> Element {
     };
     let mut nav_history = match try_use_context::<NavHistorySignal>() {
         Some(ctx) => ctx.0,
-        None => use_context_provider(|| {
-            NavHistorySignal(Signal::new(NavHistory::new(NavSnapshot {
-                tab: "chats",
-                active_chat: active_chat(),
-            })))
-        })
-        .0,
+        None => {
+            use_context_provider(|| {
+                NavHistorySignal(Signal::new(NavHistory::new(NavSnapshot {
+                    tab: "chats",
+                    active_chat: active_chat(),
+                })))
+            })
+            .0
+        }
     };
     let drafts = use_signal(HashMap::<String, String>::new);
 

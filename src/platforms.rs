@@ -32,15 +32,33 @@ pub enum PlatformCommand {
 
 #[derive(Debug, Clone)]
 pub enum PlatformEvent {
-    Ready { platform: PlatformKind, local_address: String },
-    Incoming { platform: PlatformKind, from: String, payload: Vec<u8> },
-    Status { platform: PlatformKind, message: String },
-    Error { platform: PlatformKind, message: String },
+    Ready {
+        platform: PlatformKind,
+        local_address: String,
+    },
+    Incoming {
+        platform: PlatformKind,
+        from: String,
+        payload: Vec<u8>,
+    },
+    Status {
+        platform: PlatformKind,
+        message: String,
+    },
+    Error {
+        platform: PlatformKind,
+        message: String,
+    },
 }
 
 pub trait TransportAdapter: Send + Sync {
     fn kind(&self) -> PlatformKind;
-    fn start(&self, storage_dir: PathBuf, cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>, event_tx: mpsc::UnboundedSender<PlatformEvent>);
+    fn start(
+        &self,
+        storage_dir: PathBuf,
+        cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>,
+        event_tx: mpsc::UnboundedSender<PlatformEvent>,
+    );
 }
 
 /// =======================
@@ -49,9 +67,16 @@ pub trait TransportAdapter: Send + Sync {
 pub struct NymAdapter;
 
 impl TransportAdapter for NymAdapter {
-    fn kind(&self) -> PlatformKind { PlatformKind::Nym }
+    fn kind(&self) -> PlatformKind {
+        PlatformKind::Nym
+    }
 
-    fn start(&self, storage_dir: PathBuf, mut cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>, event_tx: mpsc::UnboundedSender<PlatformEvent>) {
+    fn start(
+        &self,
+        storage_dir: PathBuf,
+        mut cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>,
+        event_tx: mpsc::UnboundedSender<PlatformEvent>,
+    ) {
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
@@ -117,9 +142,19 @@ pub struct MatrixAdapter {
 }
 
 impl TransportAdapter for MatrixAdapter {
-    fn kind(&self) -> PlatformKind { PlatformKind::Matrix }
-    fn start(&self, _storage_dir: PathBuf, _cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>, event_tx: mpsc::UnboundedSender<PlatformEvent>) {
-        let _ = event_tx.send(PlatformEvent::Status { platform: PlatformKind::Matrix, message: format!("Matrix adapter (TODO): {}", self.homeserver) });
+    fn kind(&self) -> PlatformKind {
+        PlatformKind::Matrix
+    }
+    fn start(
+        &self,
+        _storage_dir: PathBuf,
+        _cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>,
+        event_tx: mpsc::UnboundedSender<PlatformEvent>,
+    ) {
+        let _ = event_tx.send(PlatformEvent::Status {
+            platform: PlatformKind::Matrix,
+            message: format!("Matrix adapter (TODO): {}", self.homeserver),
+        });
         // TODO: matrix-rust-sdk login/sync/send/receive
     }
 }
@@ -130,9 +165,19 @@ impl TransportAdapter for MatrixAdapter {
 pub struct ReticulumAdapter;
 
 impl TransportAdapter for ReticulumAdapter {
-    fn kind(&self) -> PlatformKind { PlatformKind::Reticulum }
-    fn start(&self, _storage_dir: PathBuf, _cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>, event_tx: mpsc::UnboundedSender<PlatformEvent>) {
-        let _ = event_tx.send(PlatformEvent::Status { platform: PlatformKind::Reticulum, message: "Reticulum adapter (TODO)".into() });
+    fn kind(&self) -> PlatformKind {
+        PlatformKind::Reticulum
+    }
+    fn start(
+        &self,
+        _storage_dir: PathBuf,
+        _cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>,
+        event_tx: mpsc::UnboundedSender<PlatformEvent>,
+    ) {
+        let _ = event_tx.send(PlatformEvent::Status {
+            platform: PlatformKind::Reticulum,
+            message: "Reticulum adapter (TODO)".into(),
+        });
         // TODO: reticulum-rs destination/link/send/receive
     }
 }
@@ -143,13 +188,20 @@ pub struct PlatformRouter {
 }
 
 impl PlatformRouter {
-    pub fn new() -> Self { Self { txs: std::collections::HashMap::new() } }
+    pub fn new() -> Self {
+        Self {
+            txs: std::collections::HashMap::new(),
+        }
+    }
 
     pub fn register(&mut self, name: &str, tx: mpsc::UnboundedSender<PlatformCommand>) {
         self.txs.insert(name.to_string(), tx);
     }
 
     pub fn send(&self, name: &str, packet: WirePacket) -> bool {
-        self.txs.get(name).map(|tx| tx.send(PlatformCommand::Send(packet)).is_ok()).unwrap_or(false)
+        self.txs
+            .get(name)
+            .map(|tx| tx.send(PlatformCommand::Send(packet)).is_ok())
+            .unwrap_or(false)
     }
 }

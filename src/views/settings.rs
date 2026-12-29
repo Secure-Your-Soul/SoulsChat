@@ -1,7 +1,7 @@
 use crate::components::GenerateQRcode;
+use crate::e2ee;
 use crate::e2ee::{export_my_bundle_bytes, import_peer_bundle};
 use crate::state::{NYM_ADDRESS, NYM_STATUS};
-use crate::e2ee;
 use dioxus::prelude::*;
 use dioxus_i18n::tid;
 
@@ -15,9 +15,7 @@ pub fn Settings() -> Element {
         if let Some(bytes) = export_my_bundle_bytes() {
             let hex = e2ee::to_hex(&bytes);
             spawn(async move {
-                let js = format!(
-                    "navigator.clipboard.writeText({hex:?}).catch(() => {{}});"
-                );
+                let js = format!("navigator.clipboard.writeText({hex:?}).catch(() => {{}});");
                 let _ = document::eval(&js);
             });
             key_status.set("Skopiowano mój klucz E2EE (hex)".into());

@@ -1,11 +1,11 @@
-use crate::views::{Sites, Navbar};
-use dioxus::prelude::*;
-use dioxus_i18n::prelude::*;
-use include_dir::{include_dir, Dir};
-use sys_locale::get_locale;
 use crate::e2ee::init_e2ee;
 use crate::network::start_mixnet;
 use crate::views::chats::ActiveChatSignal;
+use crate::views::{Navbar, Sites};
+use dioxus::prelude::*;
+use dioxus_i18n::prelude::*;
+use include_dir::{Dir, include_dir};
+use sys_locale::get_locale;
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 use std::sync::Arc;
@@ -48,7 +48,10 @@ pub fn App() -> Element {
                         );
                         let _ = std::fs::rename(&path, &backup);
                         DbStore::open(&path).unwrap_or_else(|e2| {
-                            panic!("failed to open Store after DB migration at {}: {e2}", path.display())
+                            panic!(
+                                "failed to open Store after DB migration at {}: {e2}",
+                                path.display()
+                            )
                         })
                     } else {
                         panic!("failed to open Store at {}: {e}", path.display())
@@ -76,8 +79,7 @@ pub fn App() -> Element {
             .and_then(|l| l.parse().ok())
             .unwrap_or_else(|| "en-US".parse().unwrap());
 
-        let mut config = I18nConfig::new(system_lang)
-            .with_fallback("en-US".parse().unwrap());
+        let mut config = I18nConfig::new(system_lang).with_fallback("en-US".parse().unwrap());
 
         for file in LOCALES.files() {
             if let (Some(stem), Some(content)) = (file.path().file_stem(), file.contents_utf8()) {
@@ -89,7 +91,7 @@ pub fn App() -> Element {
 
         config
     });
-    
+
     use_hook(|| {
         init_e2ee("souls-local");
         start_mixnet();

@@ -1,6 +1,8 @@
+use crate::platforms::{
+    NymAdapter, PeerId, PlatformCommand, PlatformEvent, PlatformKind, TransportAdapter, WirePacket,
+};
 use std::path::PathBuf;
 use tokio::sync::mpsc;
-use crate::platforms::{NymAdapter, PlatformCommand, PlatformEvent, PlatformKind, PeerId, TransportAdapter, WirePacket};
 
 #[derive(Debug, Clone)]
 pub enum NetCommand {
@@ -15,7 +17,11 @@ pub enum NetEvent {
 }
 
 // Adapter transportu (Nym) uruchamiany przez warstwę platforms.rs
-fn start_transport_backend(storage_dir: PathBuf, mut cmd_rx: mpsc::UnboundedReceiver<NetCommand>, event_tx: mpsc::UnboundedSender<NetEvent>) {
+fn start_transport_backend(
+    storage_dir: PathBuf,
+    mut cmd_rx: mpsc::UnboundedReceiver<NetCommand>,
+    event_tx: mpsc::UnboundedSender<NetEvent>,
+) {
     let (p_cmd_tx, p_cmd_rx) = mpsc::unbounded_channel::<PlatformCommand>();
     let (p_evt_tx, mut p_evt_rx) = mpsc::unbounded_channel::<PlatformEvent>();
 
@@ -55,22 +61,37 @@ fn start_transport_backend(storage_dir: PathBuf, mut cmd_rx: mpsc::UnboundedRece
 }
 use crate::e2ee;
 use crate::ratchet;
-use crate::state::{ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES, SEEN_MSG_IDS, SESSIONS};
-use dioxus::prelude::{spawn, ReadableExt, WritableExt};
+use crate::state::{
+    ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES,
+    SEEN_MSG_IDS, SESSIONS,
+};
 use bitcode::{Decode, Encode};
+use dioxus::prelude::{ReadableExt, WritableExt, spawn};
 use rand_core::{OsRng, RngCore};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Encode, Decode, Debug)]
-enum WireKind { Msg(String), Ack(u64) }
+enum WireKind {
+    Msg(String),
+    Ack(u64),
+}
 
 #[derive(Clone, Encode, Decode, Debug)]
-struct WireMessage { id: u64, ts_ms: i64, kind: WireKind }
+struct WireMessage {
+    id: u64,
+    ts_ms: i64,
+    kind: WireKind,
+}
 
 #[derive(Clone)]
-struct PendingMsg { to: String, payload: Vec<u8>, attempts: u8, last_sent: Instant }
+struct PendingMsg {
+    to: String,
+    payload: Vec<u8>,
+    attempts: u8,
+    last_sent: Instant,
+}
 
 fn pending() -> &'static Mutex<HashMap<u64, PendingMsg>> {
     static P: OnceLock<Mutex<HashMap<u64, PendingMsg>>> = OnceLock::new();
@@ -78,22 +99,29 @@ fn pending() -> &'static Mutex<HashMap<u64, PendingMsg>> {
 }
 
 fn now_ms() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64
 }
 
-fn rand_id() -> u64 { OsRng.next_u64() }
+fn rand_id() -> u64 {
+    OsRng.next_u64()
+}
 
 fn mark_seen(id: u64) -> bool {
     let mut seen = SEEN_MSG_IDS.write();
-    if seen.contains(&id) { return false; }
+    if seen.contains(&id) {
+        return false;
+    }
     seen.insert(id);
-    if seen.len() > 5000 { // proste ograniczenie
+    if seen.len() > 5000 {
+        // proste ograniczenie
         let keep: std::collections::HashSet<u64> = seen.iter().copied().take(4000).collect();
         *seen = keep;
     }
     true
 }
-
 
 pub fn start_mixnet() {
     if NYM_CMD_TX.read().is_some() {
@@ -106,12 +134,13 @@ pub fn start_mixnet() {
 
     *NYM_CMD_TX.write() = Some(cmd_tx);
 
-    let storage_dir =
-        if let Some(proj_dirs) = directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME) {
-            proj_dirs.data_local_dir().join("nym-default")
-        } else {
-            PathBuf::from("./data/nym-default")
-        };
+    let storage_dir = if let Some(proj_dirs) =
+        directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME)
+    {
+        proj_dirs.data_local_dir().join("nym-default")
+    } else {
+        PathBuf::from("./data/nym-default")
+    };
 
     start_transport_backend(storage_dir, cmd_rx, event_tx);
 
@@ -132,8 +161,14 @@ pub fn start_mixnet() {
                         let mut sessions = SESSIONS.read().clone();
                         let mut handled = false;
                         for (peer_addr, st) in sessions.iter_mut() {
-                            if let Ok((sender_nym, bytes)) = ratchet::decrypt_message(id, st, &payload) {
-                                let cid = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
+                            if let Ok((sender_nym, bytes)) =
+                                ratchet::decrypt_message(id, st, &payload)
+                            {
+                                let cid = if sender_nym.is_empty() {
+                                    peer_addr.clone()
+                                } else {
+                                    sender_nym
+                                };
                                 decrypted_bytes = Some((cid.clone(), bytes));
                                 SESSIONS.write().insert(peer_addr.clone(), st.clone());
                                 handled = true;
@@ -145,22 +180,53 @@ pub fn start_mixnet() {
                         if !handled {
                             if let Ok(env) = bitcode::decode::<ratchet::RatchetEnvelope>(&payload) {
                                 if env.ver == 3 {
-                                    if let (Some(kem_ct), Some(eph)) = (env.bootstrap_kem_ct.as_ref(), env.bootstrap_eph_x25519.as_ref()) {
+                                    if let (Some(kem_ct), Some(eph)) = (
+                                        env.bootstrap_kem_ct.as_ref(),
+                                        env.bootstrap_eph_x25519.as_ref(),
+                                    ) {
                                         let peers = PEER_BUNDLES.read().clone();
-                                        if let Some((peer_addr, bundle)) = peers.iter().find(|(addr, b)| *addr == &env.sender_nym || b.ed25519 == env.sender_ed25519).map(|(a,b)|(a.clone(), b.clone())) {
-                                            match ratchet::init_session_as_receiver(id, peer_addr.clone(), &bundle, kem_ct, eph, env.header.dh_pub) {
+                                        if let Some((peer_addr, bundle)) = peers
+                                            .iter()
+                                            .find(|(addr, b)| {
+                                                *addr == &env.sender_nym
+                                                    || b.ed25519 == env.sender_ed25519
+                                            })
+                                            .map(|(a, b)| (a.clone(), b.clone()))
+                                        {
+                                            match ratchet::init_session_as_receiver(
+                                                id,
+                                                peer_addr.clone(),
+                                                &bundle,
+                                                kem_ct,
+                                                eph,
+                                                env.header.dh_pub,
+                                            ) {
                                                 Ok(mut st) => {
-                                                    if let Ok((sender_nym, bytes)) = ratchet::decrypt_message(id, &mut st, &payload) {
-                                                        let cid = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
+                                                    if let Ok((sender_nym, bytes)) =
+                                                        ratchet::decrypt_message(
+                                                            id, &mut st, &payload,
+                                                        )
+                                                    {
+                                                        let cid = if sender_nym.is_empty() {
+                                                            peer_addr.clone()
+                                                        } else {
+                                                            sender_nym
+                                                        };
                                                         decrypted_bytes = Some((cid, bytes));
-                                                        SESSIONS.write().insert(peer_addr.clone(), st);
+                                                        SESSIONS
+                                                            .write()
+                                                            .insert(peer_addr.clone(), st);
                                                         handled = true;
                                                     }
                                                 }
-                                                Err(e) => { body = format!("[błąd sesji: {e}]"); handled = true; }
+                                                Err(e) => {
+                                                    body = format!("[błąd sesji: {e}]");
+                                                    handled = true;
+                                                }
                                             }
                                         } else {
-                                            body = "[brak klucza nadawcy - zaimportuj bundle]".to_string();
+                                            body = "[brak klucza nadawcy - zaimportuj bundle]"
+                                                .to_string();
                                             handled = true;
                                         }
                                     }
@@ -218,23 +284,35 @@ pub fn start_mixnet() {
 }
 
 fn send_raw(to: &str, payload: Vec<u8>) -> bool {
-    let Some(tx) = NYM_CMD_TX.read().as_ref().cloned() else { return false; };
-    tx.send(NetCommand::SendMessage { to: to.to_string(), payload }).is_ok()
+    let Some(tx) = NYM_CMD_TX.read().as_ref().cloned() else {
+        return false;
+    };
+    tx.send(NetCommand::SendMessage {
+        to: to.to_string(),
+        payload,
+    })
+    .is_ok()
 }
 
 fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let peer = PEER_BUNDLES.read().get(to).cloned().ok_or("Brak klucza E2EE odbiorcy (wymiana kluczy)")?;
+    let peer = PEER_BUNDLES
+        .read()
+        .get(to)
+        .cloned()
+        .ok_or("Brak klucza E2EE odbiorcy (wymiana kluczy)")?;
     let id_guard = E2EE_IDENTITY.read();
     let me = id_guard.as_ref().ok_or("Brak tożsamości E2EE")?;
     let my_nym = NYM_ADDRESS.read().clone();
 
     let mut sessions = SESSIONS.read().clone();
     if !sessions.contains_key(to) {
-        let st = ratchet::init_session_as_sender(me, to.to_string(), &peer).map_err(|e| format!("Błąd inicjalizacji sesji: {e}"))?;
+        let st = ratchet::init_session_as_sender(me, to.to_string(), &peer)
+            .map_err(|e| format!("Błąd inicjalizacji sesji: {e}"))?;
         sessions.insert(to.to_string(), st);
     }
     let st = sessions.get_mut(to).ok_or("Brak sesji")?;
-    let payload = ratchet::encrypt_message(me, &my_nym, st, plaintext).map_err(|e| format!("Błąd szyfrowania: {e}"))?;
+    let payload = ratchet::encrypt_message(me, &my_nym, st, plaintext)
+        .map_err(|e| format!("Błąd szyfrowania: {e}"))?;
     SESSIONS.write().insert(to.to_string(), st.clone());
     Ok(payload)
 }
@@ -242,19 +320,38 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
 pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bool {
     let to = to.into();
     let text = text.into();
-    let wire = WireMessage { id: rand_id(), ts_ms: now_ms(), kind: WireKind::Msg(text) };
+    let wire = WireMessage {
+        id: rand_id(),
+        ts_ms: now_ms(),
+        kind: WireKind::Msg(text),
+    };
     let plain = bitcode::encode(&wire);
     let payload = match encrypt_payload_for_peer(&to, &plain) {
         Ok(p) => p,
-        Err(e) => { *NYM_STATUS.write() = e; return false; }
+        Err(e) => {
+            *NYM_STATUS.write() = e;
+            return false;
+        }
     };
 
-    pending().lock().unwrap().insert(wire.id, PendingMsg { to: to.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
+    pending().lock().unwrap().insert(
+        wire.id,
+        PendingMsg {
+            to: to.clone(),
+            payload: payload.clone(),
+            attempts: 1,
+            last_sent: Instant::now(),
+        },
+    );
     send_raw(&to, payload)
 }
 
 fn send_ack(to: &str, ack_id: u64) {
-    let wire = WireMessage { id: rand_id(), ts_ms: now_ms(), kind: WireKind::Ack(ack_id) };
+    let wire = WireMessage {
+        id: rand_id(),
+        ts_ms: now_ms(),
+        kind: WireKind::Ack(ack_id),
+    };
     let plain = bitcode::encode(&wire);
     if let Ok(payload) = encrypt_payload_for_peer(to, &plain) {
         let _ = send_raw(to, payload);
@@ -263,22 +360,28 @@ fn send_ack(to: &str, ack_id: u64) {
 
 fn start_retry_loop() {
     static STARTED: OnceLock<()> = OnceLock::new();
-    if STARTED.set(()).is_err() { return; }
-    std::thread::spawn(|| loop {
-        std::thread::sleep(Duration::from_secs(10));
-        let mut resend: Vec<(String, Vec<u8>)> = Vec::new();
-        {
-            let mut p = pending().lock().unwrap();
-            let now = Instant::now();
-            p.retain(|_, msg| msg.attempts < 5);
-            for (_id, msg) in p.iter_mut() {
-                if now.duration_since(msg.last_sent) >= Duration::from_secs(15) {
-                    msg.attempts += 1;
-                    msg.last_sent = now;
-                    resend.push((msg.to.clone(), msg.payload.clone()));
+    if STARTED.set(()).is_err() {
+        return;
+    }
+    std::thread::spawn(|| {
+        loop {
+            std::thread::sleep(Duration::from_secs(10));
+            let mut resend: Vec<(String, Vec<u8>)> = Vec::new();
+            {
+                let mut p = pending().lock().unwrap();
+                let now = Instant::now();
+                p.retain(|_, msg| msg.attempts < 5);
+                for (_id, msg) in p.iter_mut() {
+                    if now.duration_since(msg.last_sent) >= Duration::from_secs(15) {
+                        msg.attempts += 1;
+                        msg.last_sent = now;
+                        resend.push((msg.to.clone(), msg.payload.clone()));
+                    }
                 }
             }
+            for (to, payload) in resend {
+                let _ = send_raw(&to, payload);
+            }
         }
-        for (to, payload) in resend { let _ = send_raw(&to, payload); }
     });
 }

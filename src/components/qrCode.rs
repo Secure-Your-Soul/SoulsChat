@@ -53,7 +53,7 @@ pub fn GenerateQRcode(
         });
     };
 
-    let icon_src =  asset!("/assets/favicon.ico");
+    let icon_src = asset!("/assets/favicon.ico");
     let icon_px = (size_px as f32 * 0.24) as u32;
     let show_overlay = hovered() || copied();
 

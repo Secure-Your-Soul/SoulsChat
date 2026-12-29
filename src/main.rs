@@ -3,10 +3,10 @@ use crate::views::App;
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 mod database;
 mod e2ee;
-mod ratchet;
 mod mls_group;
-mod platforms;
 mod network;
+mod platforms;
+mod ratchet;
 mod state;
 
 mod components;
@@ -17,8 +17,8 @@ fn register_souls_scheme() {
     let Some(home) = std::env::var_os("HOME") else {
         return;
     };
-    let exec_path = std::env::var_os("APPIMAGE")
-        .or_else(|| std::env::current_exe().ok().map(Into::into));
+    let exec_path =
+        std::env::var_os("APPIMAGE").or_else(|| std::env::current_exe().ok().map(Into::into));
     let Some(exec_path) = exec_path else {
         return;
     };
