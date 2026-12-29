@@ -231,18 +231,60 @@ pub fn decrypt_with(me: &Identity, payload: &[u8]) -> Result<Vec<u8>, String> {
         .map_err(|_| "decrypt failed".to_string())
 }
 
+pub fn kem_encapsulate(peer_mlkem: &[u8]) -> Result<([u8; 32], Vec<u8>), String> {
+    let peer_kem = mlkem1024::PublicKey::from_bytes(peer_mlkem)
+        .map_err(|_| "invalid ML-KEM public key".to_string())?;
+    let (kem_ss, kem_ct) = mlkem1024::encapsulate(&peer_kem);
+    let mut ss = [0u8; 32];
+    let bytes = kem_ss.as_bytes();
+    ss.copy_from_slice(&bytes[..32]);
+    Ok((ss, kem_ct.as_bytes().to_vec()))
+}
+
+pub fn kem_decapsulate(me: &Identity, kem_ct_bytes: &[u8]) -> Result<[u8; 32], String> {
+    let kem_ct = mlkem1024::Ciphertext::from_bytes(kem_ct_bytes)
+        .map_err(|_| "invalid ML-KEM ciphertext".to_string())?;
+    let kem_ss = mlkem1024::decapsulate(&kem_ct, &me.kem_sk);
+    let mut ss = [0u8; 32];
+    let bytes = kem_ss.as_bytes();
+    ss.copy_from_slice(&bytes[..32]);
+    Ok(ss)
+}
+
+pub fn sign_with_identity(me: &Identity, msg: &[u8]) -> Vec<u8> {
+    me.sign.sign(msg).to_bytes().to_vec()
+}
+
+pub fn verify_ed25519(pubkey: &[u8; 32], msg: &[u8], sig_bytes: &[u8]) -> Result<(), String> {
+    let vk = VerifyingKey::from_bytes(pubkey).map_err(|_| "invalid ed25519 key".to_string())?;
+    let sig = Signature::from_slice(sig_bytes).map_err(|_| "invalid signature".to_string())?;
+    vk.verify(msg, &sig).map_err(|_| "invalid signature".to_string())
+}
+
+impl Identity {
+    pub fn verifying_key_bytes(&self) -> [u8; 32] { self.verify.to_bytes() }
+    pub fn x25519_public_bytes(&self) -> [u8; 32] { *self.x_public.as_bytes() }
+    pub fn x25519_secret_bytes(&self) -> [u8; 32] { self.x_secret.to_bytes() }
+    pub fn mlkem_public_bytes(&self) -> Vec<u8> { self.kem_pk.as_bytes().to_vec() }
+}
+
+
 pub fn decode_public_bundle(bytes: &[u8]) -> Result<PublicBundle, String> {
     let b: PublicBundle = bitcode::decode(bytes).map_err(|e| e.to_string())?;
     verify_public_bundle(&b)?;
     Ok(b)
 }
 
-pub fn fingerprint_bundle(bundle: &PublicBundle) -> String {
+pub fn fingerprint_from_parts(x25519: &[u8;32], mlkem: &[u8], ed25519: &[u8;32]) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(bundle.x25519);
-    hasher.update(&bundle.mlkem);
-    hasher.update(bundle.ed25519);
+    hasher.update(x25519);
+    hasher.update(mlkem);
+    hasher.update(ed25519);
     to_hex(&hasher.finalize()[..16])
+}
+
+pub fn fingerprint_bundle(bundle: &PublicBundle) -> String {
+    fingerprint_from_parts(&bundle.x25519, &bundle.mlkem, &bundle.ed25519)
 }
 
 pub fn to_hex(bytes: &[u8]) -> String {
