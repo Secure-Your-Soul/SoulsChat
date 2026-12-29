@@ -380,4 +380,19 @@ mod tests {
         let (_from2, pt2) = decrypt_message(&a, &mut sa, &env2).unwrap();
         assert_eq!(pt2, b"pong");
     }
+
+    #[test]
+    fn ratchet_rejects_tampered_ciphertext() {
+        let a = Identity::generate();
+        let b = Identity::generate();
+        let b_bundle = b.public_bundle();
+        let mut sa = init_session_as_sender(&a, "b".into(), &b_bundle).unwrap();
+        let env_bytes = encrypt_message(&a, "a", &mut sa, b"hello").unwrap();
+        let env_dec: RatchetEnvelope = bitcode::decode(&env_bytes).unwrap();
+        let (mut sb, _header) = init_session_as_receiver(&b, "a".into(), &a.public_bundle(), env_dec.bootstrap_kem_ct.as_ref().unwrap(), env_dec.bootstrap_eph_x25519.as_ref().unwrap(), &env_dec.header_nonce, &env_dec.header_ct).unwrap();
+        let mut tampered: RatchetEnvelope = bitcode::decode(&env_bytes).unwrap();
+        if let Some(last) = tampered.ct.last_mut() { *last ^= 1; }
+        let tampered_bytes = bitcode::encode(&tampered);
+        assert!(decrypt_message(&b, &mut sb, &tampered_bytes).is_err());
+    }
 }
