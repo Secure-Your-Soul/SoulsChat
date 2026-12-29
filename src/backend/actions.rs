@@ -73,7 +73,9 @@ pub fn send(target: &ChatTarget, text: &str) -> bool {
     match target {
         ChatTarget::Direct(contact) => {
             if !is_verified(contact) {
-                set_status("Ostrzeżenie: kontakt niezweryfikowany (fingerprint). Wysyłam, ale zweryfikuj tożsamość.");
+                set_status(
+                    "Ostrzeżenie: kontakt niezweryfikowany (fingerprint). Wysyłam, ale zweryfikuj tożsamość.",
+                );
             }
             match contact.platform {
                 PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
