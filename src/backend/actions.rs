@@ -13,6 +13,7 @@ pub fn peer(platform: PlatformKind, address: impl Into<String>) -> PeerId {
     }
 }
 
+#[must_use]
 pub fn my_address(platform: &PlatformKind) -> String {
     match platform {
         PlatformKind::Nym => NYM_ADDRESS.read().clone(),
@@ -20,6 +21,7 @@ pub fn my_address(platform: &PlatformKind) -> String {
     }
 }
 
+#[must_use]
 pub fn status() -> String {
     NYM_STATUS.read().clone()
 }
@@ -44,6 +46,7 @@ pub fn import_contact_key(contact: &PeerId, key_hex: &str) -> Result<String, Str
 pub fn mark_verified(contact: &PeerId) {
     VERIFIED_PEERS.write().insert(contact.address.clone(), true);
 }
+#[must_use]
 pub fn is_verified(contact: &PeerId) -> bool {
     VERIFIED_PEERS
         .read()
@@ -61,6 +64,7 @@ pub enum ChatTarget {
 }
 
 // Jedna funkcja do UI: podajesz cel i tekst.
+#[must_use]
 pub fn send(target: &ChatTarget, text: &str) -> bool {
     match target {
         ChatTarget::Direct(contact) => {
@@ -87,9 +91,11 @@ pub fn send(target: &ChatTarget, text: &str) -> bool {
 }
 
 // Alias kompatybilny
+#[must_use]
 pub fn send_message(contact: &PeerId, text: &str) -> bool {
     send(&ChatTarget::Direct(contact.clone()), text)
 }
+#[must_use]
 pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
     let ok = send(
         &ChatTarget::Group {
@@ -105,6 +111,7 @@ pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
 }
 
 /// Wyślij do grupy MLS używając zapisanych członków (Nym).
+#[must_use]
 pub fn mls_send_group_auto(group_id: &str, text: &str) -> bool {
     let members = mls_group_members(group_id);
     let recipients: Vec<PeerId> = members
@@ -130,6 +137,7 @@ pub fn mls_create_group(name: &str) -> Result<String, String> {
     crate::network::persist_mls_best_effort();
     Ok(id)
 }
+#[must_use]
 pub fn mls_group_members(group_id: &str) -> Vec<String> {
     crate::state::MLS_GROUP_MEMBERS
         .read()
@@ -188,6 +196,7 @@ pub fn mls_add_and_invite_nym(
     Ok(())
 }
 
+#[must_use]
 pub fn mls_send_commit_nym(recipient_nym: &str, group_id: &str, commit: Vec<u8>) -> bool {
     network::send_mls_commit(recipient_nym.to_string(), group_id.to_string(), commit)
 }

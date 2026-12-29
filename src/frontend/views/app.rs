@@ -66,11 +66,10 @@ pub fn App() -> Element {
 
     let initial_link = use_hook(|| std::env::args().find(|arg| arg.starts_with("souls://")));
 
-    if let Some(link) = &initial_link {
-        if let Some(addr) = link.strip_prefix("souls://chat/") {
+    if let Some(link) = &initial_link
+        && let Some(addr) = link.strip_prefix("souls://chat/") {
             println!("Otwieram czat z adresem: {addr}");
         }
-    }
 
     use_context_provider(|| ActiveChatSignal(Signal::new(None)));
 
@@ -82,11 +81,10 @@ pub fn App() -> Element {
         let mut config = I18nConfig::new(system_lang).with_fallback("en-US".parse().unwrap());
 
         for file in LOCALES.files() {
-            if let (Some(stem), Some(content)) = (file.path().file_stem(), file.contents_utf8()) {
-                if let Ok(lang) = stem.to_string_lossy().parse() {
+            if let (Some(stem), Some(content)) = (file.path().file_stem(), file.contents_utf8())
+                && let Ok(lang) = stem.to_string_lossy().parse() {
                     config = config.with_locale((lang, content));
                 }
-            }
         }
 
         config

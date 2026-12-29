@@ -11,7 +11,7 @@ pub const APP_NAME: &str = env!("CARGO_PKG_NAME");
 pub static NYM_ADDRESS: GlobalSignal<String> = Signal::global(|| String::from("..."));
 pub static NYM_STATUS: GlobalSignal<String> = Signal::global(|| String::from("Start..."));
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ChatMessage {
     pub chat_id: String,
     pub from_me: bool,

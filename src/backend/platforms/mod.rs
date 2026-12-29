@@ -13,12 +13,13 @@ pub enum PlatformKind {
 }
 
 impl PlatformKind {
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
-            PlatformKind::Nym => "nym",
-            PlatformKind::Matrix => "matrix",
-            PlatformKind::Reticulum => "reticulum",
-            PlatformKind::Custom(s) => s.as_str(),
+            Self::Nym => "nym",
+            Self::Matrix => "matrix",
+            Self::Reticulum => "reticulum",
+            Self::Custom(s) => s.as_str(),
         }
     }
 }
@@ -85,6 +86,7 @@ pub struct PlatformRouter {
 }
 
 impl PlatformRouter {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             txs: std::collections::HashMap::new(),
@@ -95,12 +97,12 @@ impl PlatformRouter {
         self.txs.insert(kind.as_str().to_string(), tx);
     }
 
+    #[must_use]
     pub fn send(&self, packet: WirePacket) -> bool {
         let key = packet.to.platform.as_str();
         self.txs
             .get(key)
-            .map(|tx| tx.send(PlatformCommand::Send(packet)).is_ok())
-            .unwrap_or(false)
+            .is_some_and(|tx| tx.send(PlatformCommand::Send(packet)).is_ok())
     }
 }
 
