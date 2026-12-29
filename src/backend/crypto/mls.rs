@@ -120,12 +120,12 @@ pub struct GroupRuntime {
     pub groups: HashMap<String, MlsGroup>, // group_id hex
 }
 
-fn groups() -> &'static Mutex<Option<GroupRuntime>> {
+pub fn groups() -> &'static Mutex<Option<GroupRuntime>> {
     static G: OnceLock<Mutex<Option<GroupRuntime>>> = OnceLock::new();
     G.get_or_init(|| Mutex::new(None))
 }
 
-fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
+pub fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 fn mls_storage_path(db_path: &std::path::Path) -> std::path::PathBuf {
@@ -249,41 +249,3 @@ pub fn receive_group(group_id_hex: &str, msg_bytes: &[u8]) -> Result<Option<Vec<
     decrypt_group_message(&rt.provider, group, msg_bytes)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn setup() {
-        // init global MLS runtime once
-        let mut g = groups().lock().unwrap();
-        if g.is_none() {
-            *g = Some(GroupRuntime { provider: SoulsMlsProvider::default(), identity: MlsIdentity::new(b"test-identity"), groups: HashMap::new() });
-        }
-    }
-
-    #[test]
-    fn mls_create_add_join_send_receive() {
-        setup();
-        // alice creates group
-        let gid = create_group("test").unwrap();
-        // bob identity/keypackage
-        let bob_provider = SoulsMlsProvider::default();
-        let bob = MlsIdentity::new(b"bob");
-        let bob_kp = bob.key_package_bytes(&bob_provider).unwrap();
-
-        let (commit, welcome) = add_member(&gid, &bob_kp).unwrap();
-        assert!(!commit.is_empty());
-        assert!(!welcome.is_empty());
-
-        // bob joins
-        let bob_group = join_from_welcome(&bob_provider, &welcome).unwrap();
-        let bob_gid = hex(bob_group.group_id().as_slice());
-        assert_eq!(bob_gid, gid);
-
-        // alice sends
-        let ct = send_group(&gid, b"hello group").unwrap();
-        let mut bob_group2 = bob_group;
-        let pt = decrypt_group_message(&bob_provider, &mut bob_group2, &ct).unwrap();
-        assert_eq!(pt, Some(b"hello group".to_vec()));
-    }
-}

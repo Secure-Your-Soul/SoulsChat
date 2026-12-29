@@ -341,7 +341,7 @@ src/frontend/                  - UI
   components/*                 - komponenty
 
 docs/ARCHITECTURE.md           - ten dokument (AI: czytaj najpierw)
-tests/                         - katalog na testy (część testów jest też w src jako #[cfg(test)])
+tests/                         - testy (core + foldery platformowe)
 ```
 
 ---
@@ -376,11 +376,13 @@ Uruchomienie:
 cargo test --features desktop
 ```
 
-Aktualne testy (szybkie, lokalne):
-- `crypto/e2ee` — podpis/weryfikacja bundle, `seal_local/open_local`, fingerprint
-- `crypto/ratchet` — roundtrip 1:1 + odpowiedź, odrzucenie sfałszowanego ciphertextu, restore stanu sesji
-- `crypto/mls` — create/add/join/send/receive (MLS flow)
-- `network` — roundtrip wire `Msg/Ack`, pending/ack remove
+Aktualne testy (szybkie, lokalne, w `tests/`):
+- `tests/core/` — testy wspólne (crypto/ratchet/mls/network)
+  - `e2ee.rs` — podpis/weryfikacja bundle, `seal_local/open_local`, fingerprint
+  - `ratchet.rs` — roundtrip 1:1 + odpowiedź, odrzucenie sfałszowanego ciphertextu, restore stanu sesji
+  - `mls.rs` — create/add/join/send/receive (MLS flow)
+  - `network.rs` — roundtrip wire `Msg/Ack`, pending/ack remove
+- `tests/linux/`, `tests/windows/`, `tests/android/`, `tests/macos/`, `tests/ios/`, `tests/web/` — testy specyficzne dla platform
 
 Do dopisania:
 - pełny e2e (2 identity + wymiana bundle + restart procesu)

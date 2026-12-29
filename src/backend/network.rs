@@ -95,7 +95,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Encode, Decode, Debug)]
-enum WireKind {
+pub enum WireKind {
     Msg(String),
     Ack(u64),
     GroupMsg { group_id: String, mls_ciphertext: Vec<u8> },
@@ -104,12 +104,12 @@ enum WireKind {
 }
 
 #[derive(Clone, Encode, Decode, Debug)]
-struct WireMessage { id: u64, ts_ms: i64, kind: WireKind }
+pub struct WireMessage { pub id: u64, pub ts_ms: i64, pub kind: WireKind }
 
 #[derive(Clone)]
-struct PendingMsg { to: String, payload: Vec<u8>, attempts: u8, last_sent: Instant }
+pub struct PendingMsg { pub to: String, pub payload: Vec<u8>, pub attempts: u8, pub last_sent: Instant }
 
-fn pending() -> &'static Mutex<HashMap<u64, PendingMsg>> {
+pub fn pending() -> &'static Mutex<HashMap<u64, PendingMsg>> {
     static P: OnceLock<Mutex<HashMap<u64, PendingMsg>>> = OnceLock::new();
     P.get_or_init(|| Mutex::new(HashMap::new()))
 }
@@ -405,33 +405,3 @@ fn start_retry_loop() {
     });
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wire_msg_roundtrip() {
-        let w = WireMessage { id: 42, ts_ms: 123, kind: WireKind::Msg("hi".into()) };
-        let b = bitcode::encode(&w);
-        let d: WireMessage = bitcode::decode(&b).unwrap();
-        assert_eq!(d.id, 42);
-        match d.kind { WireKind::Msg(body) => assert_eq!(body, "hi"), _ => panic!("wrong variant") }
-    }
-
-    #[test]
-    fn wire_ack_roundtrip() {
-        let w = WireMessage { id: 7, ts_ms: 1, kind: WireKind::Ack(42) };
-        let b = bitcode::encode(&w);
-        let d: WireMessage = bitcode::decode(&b).unwrap();
-        match d.kind { WireKind::Ack(id) => assert_eq!(id, 42), _ => panic!("wrong variant") }
-    }
-
-    #[test]
-    fn pending_ack_removes_message() {
-        let id = 999_002u64;
-        pending().lock().unwrap().insert(id, PendingMsg { to: "peer".into(), payload: vec![1,2,3], attempts: 1, last_sent: Instant::now() });
-        assert!(pending().lock().unwrap().contains_key(&id));
-        pending().lock().unwrap().remove(&id);
-        assert!(!pending().lock().unwrap().contains_key(&id));
-    }
-}
