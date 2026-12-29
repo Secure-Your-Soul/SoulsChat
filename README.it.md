@@ -84,7 +84,7 @@ Souls usa un modello local-first: identità e dati delle conversazioni restano s
 4. I messaggi vengono cifrati localmente e inviati tramite mixnet Nym.
 5. Il destinatario decifra localmente; lo stato resta sul dispositivo.
 
-## Roadmap
+## Piano di sviluppo
 
 - Flussi completi gruppi MLS e UX gruppi
 - Più adapter di trasporto (Matrix, Reticulum e altri)

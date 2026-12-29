@@ -92,7 +92,7 @@ XChaCha20-Poly1305, BLAKE3, Ed25519-Signaturen, 1:1 Double-Ratchet-Sitzungen
 4. Nachrichten werden lokal verschlüsselt und über das Nym-Mixnet gesendet.
 5. Der Empfänger entschlüsselt lokal; der Zustand bleibt auf dem Gerät.
 
-## Roadmap
+## Entwicklungsplan
 
 - Vollständige MLS-Gruppen-Flows und Gruppen-UX
 - Weitere Transport-Adapter (Matrix, Reticulum und andere)
