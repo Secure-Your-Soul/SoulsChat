@@ -3,12 +3,12 @@ use bitcode::{Decode, Encode};
 use blake3;
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
-    aead::{Aead, AeadCore, KeyInit, OsRng},
+    aead::{Aead, KeyInit},
 };
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use pqcrypto_mlkem::mlkem1024;
 use pqcrypto_traits::kem::{Ciphertext as _, PublicKey as _, SecretKey as _, SharedSecret as _};
-use rand_core::RngCore;
+use rand_core::{OsRng, RngCore};
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519Secret};
 use zeroize::Zeroize;
 
@@ -59,7 +59,7 @@ pub struct Identity {
 impl Identity {
     #[must_use]
     pub fn generate() -> Self {
-        let x_secret = X25519Secret::random_from_rng(OsRng);
+        let x_secret = X25519Secret::random();
         let x_public = X25519PublicKey::from(&x_secret);
         let (kem_public, kem_secret) = mlkem1024::keypair();
         let mut ed_seed = [0u8; 32];
@@ -111,8 +111,8 @@ impl Identity {
     pub fn to_encrypted_bytes(&self, password: &str) -> Result<Vec<u8>, String> {
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
-        let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-        let mut nonce = <[u8; 24]>::from(nonce);
+        let mut nonce = [0u8; 24];
+        OsRng.fill_bytes(&mut nonce);
 
         let mut key = [0u8; 32];
         Argon2::default()
@@ -225,7 +225,7 @@ pub fn encrypt_for(
     verify_public_bundle(peer)?;
     let peer_x = X25519PublicKey::from(peer.x25519);
 
-    let eph_secret = X25519Secret::random_from_rng(OsRng);
+    let eph_secret = X25519Secret::random();
     let eph_public = X25519PublicKey::from(&eph_secret);
     let x_ss = eph_secret.diffie_hellman(&peer_x);
 
@@ -237,8 +237,8 @@ pub fn encrypt_for(
     let cipher = XChaCha20Poly1305::new((&key).into());
     key.zeroize();
 
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let nonce = <[u8; 24]>::from(nonce);
+    let mut nonce = [0u8; 24];
+    OsRng.fill_bytes(&mut nonce);
     let ct = cipher
         .encrypt(XNonce::from_slice(&nonce), plaintext)
         .map_err(|_| "encrypt failed".to_string())?;
@@ -357,8 +357,8 @@ impl Identity {
 /// Returns an error if the operation fails.
 pub fn seal_local(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = XChaCha20Poly1305::new(key.into());
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let nonce = <[u8; 24]>::from(nonce);
+    let mut nonce = [0u8; 24];
+    OsRng.fill_bytes(&mut nonce);
     let ct = cipher
         .encrypt(XNonce::from_slice(&nonce), plaintext)
         .map_err(|_| "seal failed".to_string())?;
