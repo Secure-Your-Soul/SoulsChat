@@ -16,24 +16,39 @@ impl MlsIdentity {
     pub fn new(identity: &[u8]) -> Self {
         let ciphersuite = Ciphersuite::MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519;
         let credential = BasicCredential::new(identity.to_vec());
-        let signature_keys = SignatureKeyPair::new(ciphersuite.signature_algorithm())
-            .expect("signature keypair");
+        let signature_keys =
+            SignatureKeyPair::new(ciphersuite.signature_algorithm()).expect("signature keypair");
         let credential_with_key = CredentialWithKey {
             credential: credential.into(),
             signature_key: signature_keys.public().into(),
         };
-        Self { signer: signature_keys, credential_with_key, ciphersuite }
+        Self {
+            signer: signature_keys,
+            credential_with_key,
+            ciphersuite,
+        }
     }
 
     pub fn key_package_bytes(&self, provider: &OpenMlsRustCrypto) -> Result<Vec<u8>, String> {
         let kp = KeyPackage::builder()
-            .build(self.ciphersuite, provider, &self.signer, self.credential_with_key.clone())
+            .build(
+                self.ciphersuite,
+                provider,
+                &self.signer,
+                self.credential_with_key.clone(),
+            )
             .map_err(|e| format!("{e:?}"))?;
-        kp.key_package().tls_serialize_detached().map_err(|e| format!("{e:?}"))
+        kp.key_package()
+            .tls_serialize_detached()
+            .map_err(|e| format!("{e:?}"))
     }
 }
 
-fn build_group(provider: &OpenMlsRustCrypto, me: &MlsIdentity, _group_id: &[u8]) -> Result<MlsGroup, String> {
+fn build_group(
+    provider: &OpenMlsRustCrypto,
+    me: &MlsIdentity,
+    _group_id: &[u8],
+) -> Result<MlsGroup, String> {
     MlsGroup::builder()
         .ciphersuite(me.ciphersuite)
         .build(provider, &me.signer, me.credential_with_key.clone())
@@ -46,15 +61,24 @@ pub fn add_member_from_key_package(
     signer: &SignatureKeyPair,
     key_package_bytes: &[u8],
 ) -> Result<(Vec<u8>, Vec<u8>), String> {
-    let kp = KeyPackageIn::tls_deserialize(&mut &key_package_bytes[..]).map_err(|e| format!("{e:?}"))?;
-    let kp = kp.validate(provider.crypto(), ProtocolVersion::default()).map_err(|e| format!("{e:?}"))?;
+    let kp =
+        KeyPackageIn::tls_deserialize(&mut &key_package_bytes[..]).map_err(|e| format!("{e:?}"))?;
+    let kp = kp
+        .validate(provider.crypto(), ProtocolVersion::default())
+        .map_err(|e| format!("{e:?}"))?;
     let (commit, welcome, _info) = group
         .add_members(provider, signer, &[kp])
         .map_err(|e| format!("{e:?}"))?;
-    group.merge_pending_commit(provider).map_err(|e| format!("{e:?}"))?;
+    group
+        .merge_pending_commit(provider)
+        .map_err(|e| format!("{e:?}"))?;
     Ok((
-        commit.tls_serialize_detached().map_err(|e| format!("{e:?}"))?,
-        welcome.tls_serialize_detached().map_err(|e| format!("{e:?}"))?,
+        commit
+            .tls_serialize_detached()
+            .map_err(|e| format!("{e:?}"))?,
+        welcome
+            .tls_serialize_detached()
+            .map_err(|e| format!("{e:?}"))?,
     ))
 }
 
@@ -62,7 +86,8 @@ pub fn join_from_welcome(
     provider: &OpenMlsRustCrypto,
     welcome_bytes: &[u8],
 ) -> Result<MlsGroup, String> {
-    let welcome_in = MlsMessageIn::tls_deserialize(&mut &welcome_bytes[..]).map_err(|e| format!("{e:?}"))?;
+    let welcome_in =
+        MlsMessageIn::tls_deserialize(&mut &welcome_bytes[..]).map_err(|e| format!("{e:?}"))?;
     let welcome = match welcome_in.extract() {
         MlsMessageBodyIn::Welcome(w) => w,
         _ => return Err("expected welcome".into()),
@@ -73,19 +98,33 @@ pub fn join_from_welcome(
         .map_err(|e| format!("{e:?}"))
 }
 
-pub fn encrypt_group_message(provider: &OpenMlsRustCrypto, group: &mut MlsGroup, signer: &SignatureKeyPair, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let msg = group.create_message(provider, signer, plaintext).map_err(|e| format!("{e:?}"))?;
+pub fn encrypt_group_message(
+    provider: &OpenMlsRustCrypto,
+    group: &mut MlsGroup,
+    signer: &SignatureKeyPair,
+    plaintext: &[u8],
+) -> Result<Vec<u8>, String> {
+    let msg = group
+        .create_message(provider, signer, plaintext)
+        .map_err(|e| format!("{e:?}"))?;
     msg.tls_serialize_detached().map_err(|e| format!("{e:?}"))
 }
 
-pub fn decrypt_group_message(provider: &OpenMlsRustCrypto, group: &mut MlsGroup, msg_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
-    let msg_in = MlsMessageIn::tls_deserialize(&mut &msg_bytes[..]).map_err(|e| format!("{e:?}"))?;
+pub fn decrypt_group_message(
+    provider: &OpenMlsRustCrypto,
+    group: &mut MlsGroup,
+    msg_bytes: &[u8],
+) -> Result<Option<Vec<u8>>, String> {
+    let msg_in =
+        MlsMessageIn::tls_deserialize(&mut &msg_bytes[..]).map_err(|e| format!("{e:?}"))?;
     let protocol = match msg_in.extract() {
         MlsMessageBodyIn::PrivateMessage(m) => ProtocolMessage::from(m),
         MlsMessageBodyIn::PublicMessage(m) => ProtocolMessage::from(m),
         _ => return Ok(None),
     };
-    let processed = group.process_message(provider, protocol).map_err(|e| format!("{e:?}"))?;
+    let processed = group
+        .process_message(provider, protocol)
+        .map_err(|e| format!("{e:?}"))?;
     match processed.into_content() {
         ProcessedMessageContent::ApplicationMessage(app) => Ok(Some(app.into_bytes())),
         _ => Ok(None),
@@ -106,24 +145,39 @@ fn groups() -> &'static Mutex<Option<GroupRuntime>> {
     G.get_or_init(|| Mutex::new(None))
 }
 
-fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
-pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32]) -> Result<(), String> {
+pub fn persist_mls_state_to_db(
+    db_path: &std::path::Path,
+    storage_key: &[u8; 32],
+) -> Result<(), String> {
     let g = groups().lock().unwrap();
-    let Some(rt) = g.as_ref() else { return Ok(()); };
+    let Some(rt) = g.as_ref() else {
+        return Ok(());
+    };
     let ids: Vec<String> = rt.groups.keys().cloned().collect();
     let plain = bitcode::encode(&ids);
     let sealed = crate::e2ee::seal_local(storage_key, &plain).map_err(|e| e.to_string())?;
     let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
-    store.save(b"mls_group_ids", &sealed, true).map_err(|e| e.to_string())?;
+    store
+        .save(b"mls_group_ids", &sealed, true)
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
-pub fn load_mls_state_from_db(db_path: &std::path::Path, storage_key: &[u8;32]) -> Result<Vec<String>, String> {
+pub fn load_mls_state_from_db(
+    db_path: &std::path::Path,
+    storage_key: &[u8; 32],
+) -> Result<Vec<String>, String> {
     let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
-    let Some(sealed): Option<Vec<u8>> = store.read(b"mls_group_ids").map_err(|e| e.to_string())? else { return Ok(vec![]); };
+    let Some(sealed): Option<Vec<u8>> = store.read(b"mls_group_ids").map_err(|e| e.to_string())?
+    else {
+        return Ok(vec![]);
+    };
     let plain = crate::e2ee::open_local(storage_key, &sealed).map_err(|e| e.to_string())?;
     let ids: Vec<String> = bitcode::decode(&plain).map_err(|e| e.to_string())?;
     Ok(ids)
@@ -132,7 +186,11 @@ pub fn load_mls_state_from_db(db_path: &std::path::Path, storage_key: &[u8;32]) 
 pub fn init_mls(identity_bytes: &[u8]) {
     let mut g = groups().lock().unwrap();
     if g.is_none() {
-        *g = Some(GroupRuntime { provider: OpenMlsRustCrypto::default(), identity: MlsIdentity::new(identity_bytes), groups: HashMap::new() });
+        *g = Some(GroupRuntime {
+            provider: OpenMlsRustCrypto::default(),
+            identity: MlsIdentity::new(identity_bytes),
+            groups: HashMap::new(),
+        });
     }
 }
 
@@ -151,7 +209,10 @@ pub fn create_group(group_name: &str) -> Result<String, String> {
     Ok(id)
 }
 
-pub fn add_member(group_id_hex: &str, key_package_bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+pub fn add_member(
+    group_id_hex: &str,
+    key_package_bytes: &[u8],
+) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut g = groups().lock().unwrap();
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;

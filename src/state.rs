@@ -27,6 +27,6 @@ pub static E2EE_IDENTITY: GlobalSignal<Option<Identity>> = Signal::global(|| Non
 pub static PEER_BUNDLES: GlobalSignal<HashMap<String, PublicBundle>> = Signal::global(HashMap::new);
 pub static SESSIONS: GlobalSignal<HashMap<String, SessionState>> = Signal::global(HashMap::new);
 pub static VERIFIED_PEERS: GlobalSignal<HashMap<String, bool>> = Signal::global(HashMap::new); // nym -> verified
-pub static SEEN_MSG_IDS: GlobalSignal<std::collections::HashSet<u64>> = Signal::global(std::collections::HashSet::new);
+pub static SEEN_MSG_IDS: GlobalSignal<std::collections::HashSet<u64>> =
+    Signal::global(std::collections::HashSet::new);
 pub static MLS_GROUPS: GlobalSignal<HashMap<String, Vec<u8>>> = Signal::global(HashMap::new); // group_id_hex -> serialized placeholder/state marker
-
