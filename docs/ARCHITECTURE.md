@@ -1,5 +1,7 @@
 # Souls — jak to działa (E2EE / MLS / Nym)
 
+> **AI / contributor: przeczytaj ten plik najpierw** przed zmianami w crypto/network.
+
 Ten dokument tłumaczy **jak działa Souls w kodzie** (dev). Jest po to, żeby dało się to zrozumieć i rozwijać.
 
 > Skrót: Souls nie ma centralnego serwera czatu. Wiadomości są szyfrowane na Twoim urządzeniu i wysyłane przez Nym. Serwer/transport nie widzi treści.
@@ -322,14 +324,24 @@ To pozwala dopinać kolejne transporty bez przepisywania całej aplikacji.
 ## 9. Główne pliki (mapa)
 
 ```text
-src/crypto/e2ee.rs    - tożsamość, bundle, podpisy, seal_local, init
-src/crypto/ratchet.rs - sesja 1:1, DH ratchet, encrypt/decrypt
-src/crypto/mls.rs     - grupy MLS, key package/welcome/commit
-src/network.rs        - wire, ack/retry, odbiór/wysyłka, integracja Nym
-src/actions.rs        - proste API dla UI (send, verify, mls...)
-src/platforms/*       - adaptery transportów
-src/storage/*         - fjall
-src/state.rs          - globalny stan Dioxus
+src/main.rs                    - punkt startowy (łączy frontend + backend)
+
+src/backend/                   - logika / crypto / sieć / storage
+  actions.rs                   - proste API dla UI (send, verify, mls...)
+  state.rs                     - globalny stan Dioxus
+  network.rs                   - wire, ack/retry, odbiór/wysyłka, integracja Nym
+  crypto/e2ee.rs               - tożsamość, bundle, podpisy, seal_local, init
+  crypto/ratchet.rs            - sesja 1:1, DH ratchet, encrypt/decrypt
+  crypto/mls.rs                - grupy MLS, key package/welcome/commit
+  platforms/*                  - adaptery transportów (nym/matrix/reticulum)
+  storage/*                    - fjall
+
+src/frontend/                  - UI
+  views/*                      - ekrany
+  components/*                 - komponenty
+
+docs/ARCHITECTURE.md           - ten dokument (AI: czytaj najpierw)
+tests/                         - testy (core + foldery platformowe)
 ```
 
 ---
@@ -356,7 +368,31 @@ src/state.rs          - globalny stan Dioxus
 
 ---
 
-## 12. Mini słownik
+## 12. Testy
+
+Uruchomienie:
+
+```bash
+cargo test --features desktop
+```
+
+Aktualne testy (szybkie, lokalne, w `tests/`):
+- `tests/core/` — testy wspólne (crypto/ratchet/mls/network)
+  - `e2ee.rs` — podpis/weryfikacja bundle, `seal_local/open_local`, fingerprint
+  - `ratchet.rs` — roundtrip 1:1 + odpowiedź, odrzucenie sfałszowanego ciphertextu, restore stanu sesji
+  - `mls.rs` — create/add/join/send/receive (MLS flow)
+  - `network.rs` — roundtrip wire `Msg/Ack`, pending/ack remove
+- `tests/linux/`, `tests/windows/`, `tests/android/`, `tests/macos/`, `tests/ios/`, `tests/web/` — testy specyficzne dla platform
+
+Do dopisania:
+- pełny e2e (2 identity + wymiana bundle + restart procesu)
+- persist/load fjall dla sesji i MLS
+- trust policy z runtime context
+- retry/timeout behavior
+
+---
+
+## 13. Mini słownik
 
 - **E2EE**: end-to-end encryption — szyfruje nadawca, odszyfrowuje odbiorca.
 - **DH**: Diffie-Hellman — uzgadnianie wspólnego sekretu.

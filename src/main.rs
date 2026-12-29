@@ -1,19 +1,4 @@
-use crate::views::App;
-
-#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
-mod storage;
-#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
-mod storage {
-    pub mod fjall_store {}
-} // placeholder; not used
-mod actions;
-mod crypto;
-mod network;
-mod platforms;
-mod state;
-
-mod components;
-mod views;
+use souls::views::App;
 
 #[cfg(target_os = "linux")]
 fn register_souls_scheme() {
@@ -34,7 +19,7 @@ fn register_souls_scheme() {
     let desktop_path = apps_dir.join("souls.desktop");
     let content = format!(
         "[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\" %u\nIcon=souls\nCategories=Network;InstantMessaging;\nMimeType=x-scheme-handler/souls;\nTerminal=false\n",
-        crate::state::APP_NAME,
+        souls::state::APP_NAME,
         exec_path.to_string_lossy()
     );
 

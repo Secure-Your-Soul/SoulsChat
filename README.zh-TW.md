@@ -105,23 +105,29 @@ dx serve --platform web
 
 ```text
 src/
-├─ main.rs             # 應用程式入口
-├─ actions.rs          # 面向 UI 的操作（簡潔 API）
-├─ network.rs          # 訊息流程 / wire / ack / retry
-├─ state.rs            # 應用程式狀態
-├─ crypto/
-│  ├─ e2ee.rs          # 身分、加密、簽章
-│  ├─ ratchet.rs       # 1:1 Double Ratchet 會話層
-│  └─ mls.rs           # MLS 群組支援
-├─ platforms/
-│  ├─ mod.rs           # 通用平台介面 / 路由
-│  ├─ nym.rs           # Nym 轉接器
-│  ├─ matrix.rs        # Matrix 轉接器（插槽）
-│  └─ reticulum.rs     # Reticulum 轉接器（插槽）
-├─ storage/
-│  └─ fjall_store.rs   # 本地 Fjall 儲存
-├─ components/         # UI 元件
-└─ views/              # 應用程式視圖
+├─ main.rs                 # App entrypoint
+├─ backend/                # Logic / crypto / network / storage
+│  ├─ actions.rs           # UI-ready actions (simple API for UI)
+│  ├─ network.rs           # Message flow / wire / ack / retry
+│  ├─ state.rs             # App state
+│  ├─ crypto/
+│  │  ├─ e2ee.rs           # Identity, encryption, signatures
+│  │  ├─ ratchet.rs        # 1:1 Double Ratchet session layer
+│  │  └─ mls.rs            # MLS group support
+│  ├─ platforms/
+│  │  ├─ mod.rs            # Shared platform interface / router
+│  │  ├─ nym.rs            # Nym adapter
+│  │  ├─ matrix.rs         # Matrix adapter (slot)
+│  │  └─ reticulum.rs      # Reticulum adapter (slot)
+│  └─ storage/
+│     └─ fjall_store.rs    # Local Fjall storage
+└─ frontend/               # UI
+   ├─ components/          # UI components
+   └─ views/               # App views
+
+docs/ARCHITECTURE.md       # How it works (read first / AI should read this)
+tests/core/                # Core tests
+tests/linux|windows|android|macos|ios|web/  # Platform tests
 ```
 
 ## 授權條款
