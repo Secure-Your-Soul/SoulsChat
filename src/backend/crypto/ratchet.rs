@@ -2,9 +2,9 @@ use crate::crypto::e2ee::{self, Identity, PublicBundle};
 use bitcode::{Decode, Encode};
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
-    aead::{Aead, AeadCore, KeyInit, OsRng},
+    aead::{Aead, KeyInit},
 };
-use rand_core::RngCore;
+use rand_core::{OsRng, RngCore};
 use std::collections::HashMap;
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519Secret};
 use zeroize::Zeroize;
@@ -115,11 +115,12 @@ fn aead_encrypt(
     ad: &[u8],
 ) -> Result<([u8; 24], Vec<u8>), String> {
     let cipher = XChaCha20Poly1305::new(key.into());
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let nonce_bytes = <[u8; 24]>::from(nonce);
+    let mut nonce_bytes = [0u8; 24];
+    OsRng.fill_bytes(&mut nonce_bytes);
+    let nonce = XNonce::from_slice(&nonce_bytes);
     let ct = cipher
         .encrypt(
-            &nonce,
+            nonce,
             chacha20poly1305::aead::Payload {
                 msg: plaintext,
                 aad: ad,
