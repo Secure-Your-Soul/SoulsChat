@@ -182,18 +182,24 @@ pub fn start_mixnet() {
                         // 2) jeśli brak sesji, spróbuj zainicjalizować z bootstrapu (wymaga znanego bundle peera)
                         if !handled {
                             if let Ok(env) = bitcode::decode::<ratchet::RatchetEnvelope>(&payload) {
-                                if env.ver == 3 {
+                                if env.ver == 4 {
                                     if let (Some(kem_ct), Some(eph)) = (env.bootstrap_kem_ct.as_ref(), env.bootstrap_eph_x25519.as_ref()) {
                                         let peers = PEER_BUNDLES.read().clone();
                                         if let Some((peer_addr, bundle)) = peers.iter().find(|(addr, b)| *addr == &env.sender_nym || b.ed25519 == env.sender_ed25519).map(|(a,b)|(a.clone(), b.clone())) {
-                                            match ratchet::init_session_as_receiver(id, peer_addr.clone(), &bundle, kem_ct, eph, env.header.dh_pub) {
-                                                Ok(mut st) => {
-                                                    if let Ok((sender_nym, bytes)) = ratchet::decrypt_message(id, &mut st, &payload) {
-                                                        let cid = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
-                                                        decrypted_bytes = Some((cid, bytes));
-                                                        SESSIONS.write().insert(peer_addr.clone(), st);
-                                                        persist_sessions_best_effort();
-                                                        handled = true;
+                                            // Nie nadpisuj istniejącej sesji bootstrapem (ochrona przed resetem/replay)
+                                            if SESSIONS.read().contains_key(&peer_addr) {
+                                                body = "[zignorowano bootstrap: sesja już istnieje]".to_string();
+                                                handled = true;
+                                            } else {
+                                                match ratchet::init_session_as_receiver(id, peer_addr.clone(), &bundle, kem_ct, eph, &env.header_nonce, &env.header_ct) {
+                                                    Ok((mut st, _header)) => {
+                                                        if let Ok((sender_nym, bytes)) = ratchet::decrypt_message(id, &mut st, &payload) {
+                                                            let cid = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
+                                                            decrypted_bytes = Some((cid, bytes));
+                                                            SESSIONS.write().insert(peer_addr.clone(), st);
+                                                            persist_sessions_best_effort();
+                                                            handled = true;
+                                                        }
                                                     }
                                                 }
                                                 Err(e) => { body = format!("[błąd sesji: {e}]"); handled = true; }
