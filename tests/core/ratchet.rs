@@ -1,5 +1,8 @@
 use souls::crypto::e2ee::Identity;
-use souls::crypto::ratchet::{init_session_as_sender, init_session_as_receiver, encrypt_message, decrypt_message, RatchetEnvelope, SessionState};
+use souls::crypto::ratchet::{
+    RatchetEnvelope, SessionState, decrypt_message, encrypt_message, init_session_as_receiver,
+    init_session_as_sender,
+};
 
 #[test]
 fn ratchet_roundtrip() {
@@ -10,7 +13,16 @@ fn ratchet_roundtrip() {
     let msg = b"hello";
     let env_bytes = encrypt_message(&a, "a", &mut sa, msg).unwrap();
     let env_dec: RatchetEnvelope = bitcode::decode(&env_bytes).unwrap();
-    let (mut sb, _header) = init_session_as_receiver(&b, "a".into(), &a.public_bundle(), env_dec.bootstrap_kem_ct.as_ref().unwrap(), env_dec.bootstrap_eph_x25519.as_ref().unwrap(), &env_dec.header_nonce, &env_dec.header_ct).unwrap();
+    let (mut sb, _header) = init_session_as_receiver(
+        &b,
+        "a".into(),
+        &a.public_bundle(),
+        env_dec.bootstrap_kem_ct.as_ref().unwrap(),
+        env_dec.bootstrap_eph_x25519.as_ref().unwrap(),
+        &env_dec.header_nonce,
+        &env_dec.header_ct,
+    )
+    .unwrap();
     let (_from, pt) = decrypt_message(&b, &mut sb, &env_bytes).unwrap();
     assert_eq!(pt, msg);
 
@@ -27,9 +39,20 @@ fn ratchet_rejects_tampered_ciphertext() {
     let mut sa = init_session_as_sender(&a, "b".into(), &b_bundle).unwrap();
     let env_bytes = encrypt_message(&a, "a", &mut sa, b"hello").unwrap();
     let env_dec: RatchetEnvelope = bitcode::decode(&env_bytes).unwrap();
-    let (mut sb, _header) = init_session_as_receiver(&b, "a".into(), &a.public_bundle(), env_dec.bootstrap_kem_ct.as_ref().unwrap(), env_dec.bootstrap_eph_x25519.as_ref().unwrap(), &env_dec.header_nonce, &env_dec.header_ct).unwrap();
+    let (mut sb, _header) = init_session_as_receiver(
+        &b,
+        "a".into(),
+        &a.public_bundle(),
+        env_dec.bootstrap_kem_ct.as_ref().unwrap(),
+        env_dec.bootstrap_eph_x25519.as_ref().unwrap(),
+        &env_dec.header_nonce,
+        &env_dec.header_ct,
+    )
+    .unwrap();
     let mut tampered: RatchetEnvelope = bitcode::decode(&env_bytes).unwrap();
-    if let Some(last) = tampered.ct.last_mut() { *last ^= 1; }
+    if let Some(last) = tampered.ct.last_mut() {
+        *last ^= 1;
+    }
     let tampered_bytes = bitcode::encode(&tampered);
     assert!(decrypt_message(&b, &mut sb, &tampered_bytes).is_err());
 }
@@ -42,7 +65,16 @@ fn ratchet_survives_state_restore() {
     let mut sa = init_session_as_sender(&a, "b".into(), &b_bundle).unwrap();
     let env_bytes = encrypt_message(&a, "a", &mut sa, b"hello").unwrap();
     let env_dec: RatchetEnvelope = bitcode::decode(&env_bytes).unwrap();
-    let (mut sb, _) = init_session_as_receiver(&b, "a".into(), &a.public_bundle(), env_dec.bootstrap_kem_ct.as_ref().unwrap(), env_dec.bootstrap_eph_x25519.as_ref().unwrap(), &env_dec.header_nonce, &env_dec.header_ct).unwrap();
+    let (mut sb, _) = init_session_as_receiver(
+        &b,
+        "a".into(),
+        &a.public_bundle(),
+        env_dec.bootstrap_kem_ct.as_ref().unwrap(),
+        env_dec.bootstrap_eph_x25519.as_ref().unwrap(),
+        &env_dec.header_nonce,
+        &env_dec.header_ct,
+    )
+    .unwrap();
     let (_from, pt) = decrypt_message(&b, &mut sb, &env_bytes).unwrap();
     assert_eq!(pt, b"hello");
 

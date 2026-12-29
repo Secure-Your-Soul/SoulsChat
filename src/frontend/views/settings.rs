@@ -1,7 +1,9 @@
 use crate::components::GenerateQRcode;
-use crate::crypto::e2ee::{export_my_bundle_bytes, import_peer_bundle, fingerprint_bundle, decode_public_bundle};
-use crate::state::{NYM_ADDRESS, NYM_STATUS, VERIFIED_PEERS};
 use crate::crypto::e2ee;
+use crate::crypto::e2ee::{
+    decode_public_bundle, export_my_bundle_bytes, fingerprint_bundle, import_peer_bundle,
+};
+use crate::state::{NYM_ADDRESS, NYM_STATUS, VERIFIED_PEERS};
 use dioxus::prelude::*;
 use dioxus_i18n::tid;
 
@@ -17,9 +19,7 @@ pub fn Settings() -> Element {
         if let Some(bytes) = export_my_bundle_bytes() {
             let hex = e2ee::to_hex(&bytes);
             spawn(async move {
-                let js = format!(
-                    "navigator.clipboard.writeText({hex:?}).catch(() => {{}});"
-                );
+                let js = format!("navigator.clipboard.writeText({hex:?}).catch(() => {{}});");
                 let _ = document::eval(&js);
             });
             key_status.set("Skopiowano mój klucz E2EE (hex)".into());
@@ -41,14 +41,19 @@ pub fn Settings() -> Element {
             import_peer_bundle(addr.clone(), &bytes)?;
             Ok::<_, String>(fp)
         }) {
-            Ok(fp) => key_status.set(format!("Zaimportowano klucz E2EE kontaktu. Fingerprint: {fp} (porównaj na żywo!)")),
+            Ok(fp) => key_status.set(format!(
+                "Zaimportowano klucz E2EE kontaktu. Fingerprint: {fp} (porównaj na żywo!)"
+            )),
             Err(e) => key_status.set(format!("Błąd importu klucza: {e}")),
         }
     };
 
     let mark_verified = move |_| {
         let addr = peer_addr().trim().to_string();
-        if addr.is_empty() { key_status.set("Podaj adres Nym kontaktu".into()); return; }
+        if addr.is_empty() {
+            key_status.set("Podaj adres Nym kontaktu".into());
+            return;
+        }
         VERIFIED_PEERS.write().insert(addr.clone(), true);
         key_status.set(format!("Oznaczono jako zweryfikowany: {addr}"));
     };

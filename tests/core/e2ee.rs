@@ -1,4 +1,6 @@
-use souls::crypto::e2ee::{Identity, verify_public_bundle, seal_local, open_local, fingerprint_bundle};
+use souls::crypto::e2ee::{
+    Identity, fingerprint_bundle, open_local, seal_local, verify_public_bundle,
+};
 
 #[test]
 fn bundle_sign_and_verify() {

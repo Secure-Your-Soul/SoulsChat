@@ -5,8 +5,8 @@ fn register_souls_scheme() {
     let Some(home) = std::env::var_os("HOME") else {
         return;
     };
-    let exec_path = std::env::var_os("APPIMAGE")
-        .or_else(|| std::env::current_exe().ok().map(Into::into));
+    let exec_path =
+        std::env::var_os("APPIMAGE").or_else(|| std::env::current_exe().ok().map(Into::into));
     let Some(exec_path) = exec_path else {
         return;
     };
