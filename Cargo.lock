@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "Souls"
-version = "1.0.0"
+version = "0.3.0"
 dependencies = [
  "argon2",
  "bitcode",
@@ -9035,7 +9035,6 @@ version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee9949127e387f0d9e890421606a55086aac1c78adbd3d4eaec7fa5127f296cc"
 dependencies = [
- "base64 0.23.1",
  "log",
  "openmls_traits",
  "serde",
