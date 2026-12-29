@@ -3,6 +3,7 @@ use bitcode::{Decode, Encode};
 use chacha20poly1305::{aead::{Aead, KeyInit, OsRng}, XChaCha20Poly1305, XNonce};
 use rand_core::RngCore;
 use std::collections::HashMap;
+use zeroize::Zeroize;
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519Secret};
 
 // Double Ratchet 1:1 (uproszczony, ale z DH ratchet + symmetric ratchet + skipped keys).
@@ -128,6 +129,8 @@ pub fn init_session_as_sender(me: &Identity, peer_nym: String, peer: &PublicBund
     ikm[..32].copy_from_slice(&x_ss);
     ikm[32..].copy_from_slice(&kem_ss);
     let root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
+    ikm.zeroize();
+    ikm.zeroize();
 
     let (sr_priv, sr_pub) = rand_x25519();
     let dh_out = dh(&sr_priv, &peer.x25519);
@@ -163,6 +166,8 @@ pub fn init_session_as_receiver(me: &Identity, sender_nym: String, sender_bundle
     ikm[..32].copy_from_slice(&x_ss);
     ikm[32..].copy_from_slice(&kem_ss);
     let root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
+    ikm.zeroize();
+    ikm.zeroize();
 
     // receiver: ma nasz identity x25519 jako startowy "ratchet" klucz (parowany z tym co sender użył)
     let my_ratchet_priv = me.x25519_secret_bytes();
@@ -217,6 +222,8 @@ pub fn encrypt_message(me: &Identity, my_nym: &str, st: &mut SessionState, plain
     };
     let ad = header_ad(&env.sender_nym, &env.sender_ed25519, &header);
     let (nonce, ct) = aead_encrypt(&mk, plaintext, &ad)?;
+    let mut mkz = mk;
+    mkz.zeroize();
     env.nonce = nonce;
     env.ct = ct;
     env.sig = e2ee::sign_with_identity(me, &signed_msg(&env));
