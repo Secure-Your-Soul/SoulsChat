@@ -29,3 +29,4 @@ pub static SESSIONS: GlobalSignal<HashMap<String, SessionState>> = Signal::globa
 pub static VERIFIED_PEERS: GlobalSignal<HashMap<String, bool>> = Signal::global(HashMap::new); // nym -> verified
 pub static SEEN_MSG_IDS: GlobalSignal<std::collections::HashSet<u64>> =
     Signal::global(std::collections::HashSet::new);
+pub static MLS_GROUPS: GlobalSignal<HashMap<String, Vec<u8>>> = Signal::global(HashMap::new); // group_id_hex -> serialized placeholder/state marker

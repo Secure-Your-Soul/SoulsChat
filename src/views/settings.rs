@@ -1,7 +1,9 @@
 use crate::components::GenerateQRcode;
 use crate::e2ee;
-use crate::e2ee::{export_my_bundle_bytes, import_peer_bundle};
-use crate::state::{NYM_ADDRESS, NYM_STATUS};
+use crate::e2ee::{
+    decode_public_bundle, export_my_bundle_bytes, fingerprint_bundle, import_peer_bundle,
+};
+use crate::state::{NYM_ADDRESS, NYM_STATUS, VERIFIED_PEERS};
 use dioxus::prelude::*;
 use dioxus_i18n::tid;
 
@@ -10,6 +12,8 @@ pub fn Settings() -> Element {
     let mut peer_addr = use_signal(String::new);
     let mut peer_bundle_hex = use_signal(String::new);
     let mut key_status = use_signal(String::new);
+    let mut group_id = use_signal(String::new);
+    let mut group_input_hex = use_signal(String::new);
 
     let copy_my_bundle = move |_| {
         if let Some(bytes) = export_my_bundle_bytes() {
@@ -31,10 +35,27 @@ pub fn Settings() -> Element {
             key_status.set("Podaj adres Nym i klucz E2EE kontaktu".into());
             return;
         }
-        match e2ee::from_hex(&hex).and_then(|bytes| import_peer_bundle(addr, &bytes)) {
-            Ok(()) => key_status.set("Zaimportowano klucz E2EE kontaktu".into()),
+        match e2ee::from_hex(&hex).and_then(|bytes| {
+            let bundle = decode_public_bundle(&bytes)?;
+            let fp = fingerprint_bundle(&bundle);
+            import_peer_bundle(addr.clone(), &bytes)?;
+            Ok::<_, String>(fp)
+        }) {
+            Ok(fp) => key_status.set(format!(
+                "Zaimportowano klucz E2EE kontaktu. Fingerprint: {fp} (porównaj na żywo!)"
+            )),
             Err(e) => key_status.set(format!("Błąd importu klucza: {e}")),
         }
+    };
+
+    let mark_verified = move |_| {
+        let addr = peer_addr().trim().to_string();
+        if addr.is_empty() {
+            key_status.set("Podaj adres Nym kontaktu".into());
+            return;
+        }
+        VERIFIED_PEERS.write().insert(addr.clone(), true);
+        key_status.set(format!("Oznaczono jako zweryfikowany: {addr}"));
     };
 
     rsx! {
@@ -59,7 +80,39 @@ pub fn Settings() -> Element {
                     oninput: move |e| peer_bundle_hex.set(e.value()),
                 }
                 button { r#type: "button", onclick: import_key, "Importuj klucz kontaktu" }
+                button { r#type: "button", onclick: mark_verified, "Oznacz kontakt jako zweryfikowany (po porównaniu fingerprintu)" }
                 p { "{key_status}" }
+            }
+
+            div { style: "margin-top:12px; display:flex; flex-direction:column; gap:8px; width:100%;",
+                h3 { "Grupy (MLS)" }
+                button { r#type: "button", onclick: move |_| {
+                    match crate::mls_group::my_key_package().map(|b| e2ee::to_hex(&b)) {
+                        Ok(hex) => { let js = format!("navigator.clipboard.writeText({hex:?}).catch(() => {{}});"); spawn(async move { let _ = document::eval(&js); }); key_status.set("Skopiowano MLS KeyPackage (hex)".into()); }
+                        Err(e) => key_status.set(format!("Błąd KeyPackage: {e}")),
+                    }
+                }, "Kopiuj mój MLS KeyPackage" }
+                input { r#type: "text", placeholder: "Group ID (hex)", value: "{group_id}", oninput: move |e| group_id.set(e.value()) }
+                textarea { placeholder: "MLS KeyPackage/Welcze (hex)", value: "{group_input_hex}", oninput: move |e| group_input_hex.set(e.value()) }
+                button { r#type: "button", onclick: move |_| {
+                    match crate::mls_group::create_group("souls-group") {
+                        Ok(id) => { group_id.set(id.clone()); key_status.set(format!("Utworzono grupę MLS: {id}")); }
+                        Err(e) => key_status.set(format!("Błąd tworzenia grupy: {e}")),
+                    }
+                }, "Utwórz grupę MLS" }
+                button { r#type: "button", onclick: move |_| {
+                    let gid = group_id().trim().to_string();
+                    match e2ee::from_hex(group_input_hex().trim()).and_then(|bytes| crate::mls_group::add_member(&gid, &bytes)) {
+                        Ok((commit, welcome)) => key_status.set(format!("Dodano członka. Commit {}B, Welcome {}B (wyślij welcome)", commit.len(), welcome.len())),
+                        Err(e) => key_status.set(format!("Błąd add_member: {e}")),
+                    }
+                }, "Dodaj członka (KeyPackage hex)" }
+                button { r#type: "button", onclick: move |_| {
+                    match e2ee::from_hex(group_input_hex().trim()).and_then(|bytes| crate::mls_group::join_group(&bytes)) {
+                        Ok(id) => { group_id.set(id.clone()); key_status.set(format!("Dołączono do grupy MLS: {id}")); }
+                        Err(e) => key_status.set(format!("Błąd join_group: {e}")),
+                    }
+                }, "Dołącz z Welcome (hex)" }
             }
 
             button {

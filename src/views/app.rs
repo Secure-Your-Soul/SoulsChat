@@ -94,6 +94,17 @@ pub fn App() -> Element {
 
     use_hook(|| {
         init_e2ee_default();
+        #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+        {
+            let path = if let Some(proj_dirs) =
+                directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME)
+            {
+                proj_dirs.data_local_dir().join("souls.fjall")
+            } else {
+                std::path::PathBuf::from("./data/souls.fjall")
+            };
+            let _ = crate::e2ee::load_sessions_from_db(&path);
+        }
         start_mixnet();
     });
 

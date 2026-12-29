@@ -319,6 +319,35 @@ impl Identity {
     pub fn mlkem_public_bytes(&self) -> Vec<u8> {
         self.kem_pk.as_bytes().to_vec()
     }
+
+    pub fn storage_key(&self) -> [u8; 32] {
+        // lokalny klucz do szyfrowania stanu na dysku (wyprowadzony z sekretu tożsamości)
+        blake3::derive_key("souls-local-storage-v1", &self.x_secret.to_bytes())
+    }
+}
+
+pub fn seal_local(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let cipher = XChaCha20Poly1305::new(key.into());
+    let mut nonce = [0u8; 24];
+    OsRng.fill_bytes(&mut nonce);
+    let ct = cipher
+        .encrypt(XNonce::from_slice(&nonce), plaintext)
+        .map_err(|_| "seal failed".to_string())?;
+    let mut out = Vec::with_capacity(24 + ct.len());
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(&ct);
+    Ok(out)
+}
+
+pub fn open_local(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
+    if data.len() < 24 {
+        return Err("sealed data too short".into());
+    }
+    let (nonce, ct) = data.split_at(24);
+    let cipher = XChaCha20Poly1305::new(key.into());
+    cipher
+        .decrypt(XNonce::from_slice(nonce), ct)
+        .map_err(|_| "open failed".to_string())
 }
 
 pub fn decode_public_bundle(bytes: &[u8]) -> Result<PublicBundle, String> {
@@ -366,7 +395,7 @@ pub fn from_hex(s: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-use crate::state::{E2EE_IDENTITY, PEER_BUNDLES};
+use crate::state::{E2EE_IDENTITY, PEER_BUNDLES, SESSIONS};
 use dioxus::prelude::{ReadableExt, WritableExt};
 use std::path::PathBuf;
 
@@ -422,6 +451,7 @@ pub fn init_e2ee(password: &str) {
         }
         id
     };
+    crate::mls_group::init_mls(&identity.x25519_public_bytes());
     *E2EE_IDENTITY.write() = Some(identity);
 }
 
@@ -440,5 +470,45 @@ pub fn export_my_bundle_bytes() -> Option<Vec<u8>> {
 pub fn import_peer_bundle(nym_address: impl Into<String>, bytes: &[u8]) -> Result<(), String> {
     let bundle = decode_public_bundle(bytes)?;
     PEER_BUNDLES.write().insert(nym_address.into(), bundle);
+    Ok(())
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn persist_sessions_to_db(db_path: &std::path::Path) -> Result<(), String> {
+    let key = {
+        let id = E2EE_IDENTITY.read();
+        let Some(id) = id.as_ref() else {
+            return Ok(());
+        };
+        id.storage_key()
+    };
+    let sessions = SESSIONS.read().clone();
+    let plain = bitcode::encode(&sessions);
+    let sealed = seal_local(&key, &plain)?;
+    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    store
+        .save(b"e2ee_sessions", &sealed, true)
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn load_sessions_from_db(db_path: &std::path::Path) -> Result<(), String> {
+    let key = {
+        let id = E2EE_IDENTITY.read();
+        let Some(id) = id.as_ref() else {
+            return Ok(());
+        };
+        id.storage_key()
+    };
+    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    let Some(sealed): Option<Vec<u8>> = store.read(b"e2ee_sessions").map_err(|e| e.to_string())?
+    else {
+        return Ok(());
+    };
+    let plain = open_local(&key, &sealed)?;
+    let sessions: std::collections::HashMap<String, crate::ratchet::SessionState> =
+        bitcode::decode(&plain).map_err(|e| e.to_string())?;
+    *SESSIONS.write() = sessions;
     Ok(())
 }

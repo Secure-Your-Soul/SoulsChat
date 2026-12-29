@@ -4,6 +4,24 @@ use crate::platforms::{
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+fn sessions_db_path() -> PathBuf {
+    if let Some(proj_dirs) =
+        directories::ProjectDirs::from("com", "securesouls", crate::state::APP_NAME)
+    {
+        proj_dirs.data_local_dir().join("souls.fjall")
+    } else {
+        PathBuf::from("./data/souls.fjall")
+    }
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+fn persist_sessions_best_effort() {
+    let _ = crate::e2ee::persist_sessions_to_db(&sessions_db_path());
+}
+#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
+fn persist_sessions_best_effort() {}
+
 #[derive(Debug, Clone)]
 pub enum NetCommand {
     SendMessage { to: String, payload: Vec<u8> },
@@ -76,6 +94,10 @@ use std::time::{Duration, Instant};
 enum WireKind {
     Msg(String),
     Ack(u64),
+    GroupMsg {
+        group_id: String,
+        mls_ciphertext: Vec<u8>,
+    },
 }
 
 #[derive(Clone, Encode, Decode, Debug)]
@@ -171,6 +193,7 @@ pub fn start_mixnet() {
                                 };
                                 decrypted_bytes = Some((cid.clone(), bytes));
                                 SESSIONS.write().insert(peer_addr.clone(), st.clone());
+                                persist_sessions_best_effort();
                                 handled = true;
                                 break;
                             }
@@ -216,6 +239,7 @@ pub fn start_mixnet() {
                                                         SESSIONS
                                                             .write()
                                                             .insert(peer_addr.clone(), st);
+                                                        persist_sessions_best_effort();
                                                         handled = true;
                                                     }
                                                 }
@@ -259,6 +283,32 @@ pub fn start_mixnet() {
                                             send_ack(&chat_id, wire.id);
                                         } else {
                                             should_push = false; // anti-replay / duplikat
+                                        }
+                                    }
+                                    WireKind::GroupMsg {
+                                        group_id,
+                                        mls_ciphertext,
+                                    } => {
+                                        if mark_seen(wire.id) {
+                                            match crate::mls_group::receive_group(
+                                                &group_id,
+                                                &mls_ciphertext,
+                                            ) {
+                                                Ok(Some(pt)) => {
+                                                    chat_id = format!("group:{group_id}");
+                                                    body = String::from_utf8_lossy(&pt).to_string();
+                                                    send_ack(&chat_id, wire.id);
+                                                }
+                                                Ok(None) => {
+                                                    should_push = false;
+                                                }
+                                                Err(e) => {
+                                                    body = format!("[błąd MLS: {e}]");
+                                                    chat_id = format!("group:{group_id}");
+                                                }
+                                            }
+                                        } else {
+                                            should_push = false;
                                         }
                                     }
                                 }
@@ -315,6 +365,53 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
         .map_err(|e| format!("Błąd szyfrowania: {e}"))?;
     SESSIONS.write().insert(to.to_string(), st.clone());
     Ok(payload)
+}
+
+pub fn send_group_mixnet_message(
+    group_id: impl Into<String>,
+    text: impl Into<String>,
+    recipients: Vec<String>,
+) -> bool {
+    let group_id = group_id.into();
+    let text = text.into();
+    let mls_ciphertext = match crate::mls_group::send_group(&group_id, text.as_bytes()) {
+        Ok(c) => c,
+        Err(e) => {
+            *NYM_STATUS.write() = format!("Błąd MLS encrypt: {e}");
+            return false;
+        }
+    };
+    let mut ok = true;
+    for to in recipients {
+        let wire = WireMessage {
+            id: rand_id(),
+            ts_ms: now_ms(),
+            kind: WireKind::GroupMsg {
+                group_id: group_id.clone(),
+                mls_ciphertext: mls_ciphertext.clone(),
+            },
+        };
+        let plain = bitcode::encode(&wire);
+        match encrypt_payload_for_peer(&to, &plain) {
+            Ok(payload) => {
+                pending().lock().unwrap().insert(
+                    wire.id,
+                    PendingMsg {
+                        to: to.clone(),
+                        payload: payload.clone(),
+                        attempts: 1,
+                        last_sent: Instant::now(),
+                    },
+                );
+                ok = send_raw(&to, payload) && ok;
+            }
+            Err(e) => {
+                *NYM_STATUS.write() = e;
+                ok = false;
+            }
+        }
+    }
+    ok
 }
 
 pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bool {

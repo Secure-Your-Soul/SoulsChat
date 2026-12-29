@@ -1,5 +1,6 @@
 use crate::views::App;
 
+mod actions;
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 mod database;
 mod e2ee;
