@@ -2,7 +2,7 @@ use crate::crypto::e2ee::{self, Identity, PublicBundle};
 use bitcode::{Decode, Encode};
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
-    aead::{Aead, KeyInit, OsRng},
+    aead::{Aead, AeadCore, KeyInit, OsRng},
 };
 use rand_core::RngCore;
 use std::collections::HashMap;
@@ -115,18 +115,18 @@ fn aead_encrypt(
     ad: &[u8],
 ) -> Result<([u8; 24], Vec<u8>), String> {
     let cipher = XChaCha20Poly1305::new(key.into());
-    let mut nonce = [0u8; 24];
-    OsRng.fill_bytes(&mut nonce);
+    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let nonce_bytes = <[u8; 24]>::from(nonce);
     let ct = cipher
         .encrypt(
-            XNonce::from_slice(&nonce),
+            &nonce,
             chacha20poly1305::aead::Payload {
                 msg: plaintext,
                 aad: ad,
             },
         )
         .map_err(|_| "encrypt failed".to_string())?;
-    Ok((nonce, ct))
+    Ok((nonce_bytes, ct))
 }
 
 /// # Errors
