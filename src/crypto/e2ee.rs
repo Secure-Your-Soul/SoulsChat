@@ -393,6 +393,26 @@ pub fn persist_sessions_to_db(db_path: &std::path::Path) -> Result<(), String> {
 }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn persist_mls_best_effort_to_db(db_path: &std::path::Path) {
+    let key = {
+        let id = E2EE_IDENTITY.read();
+        let Some(id) = id.as_ref() else { return; };
+        id.storage_key()
+    };
+    let _ = crate::crypto::mls::persist_mls_state_to_db(db_path, &key);
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn load_mls_best_effort_from_db(db_path: &std::path::Path) {
+    let key = {
+        let id = E2EE_IDENTITY.read();
+        let Some(id) = id.as_ref() else { return; };
+        id.storage_key()
+    };
+    let _ = crate::crypto::mls::load_mls_state_from_db(db_path, &key);
+}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 pub fn load_sessions_from_db(db_path: &std::path::Path) -> Result<(), String> {
     let key = {
         let id = E2EE_IDENTITY.read();

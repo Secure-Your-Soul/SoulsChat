@@ -18,6 +18,20 @@ fn persist_sessions_best_effort() {
 #[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
 fn persist_sessions_best_effort() {}
 
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn persist_mls_best_effort() {
+    crate::crypto::e2ee::persist_mls_best_effort_to_db(&sessions_db_path());
+}
+#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
+pub fn persist_mls_best_effort() {}
+
+#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+pub fn load_mls_best_effort() {
+    crate::crypto::e2ee::load_mls_best_effort_from_db(&sessions_db_path());
+}
+#[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
+pub fn load_mls_best_effort() {}
+
 
 #[derive(Debug, Clone)]
 pub enum NetCommand {
@@ -234,7 +248,13 @@ pub fn start_mixnet() {
                                     WireKind::MlsWelcome { welcome } => {
                                         if mark_seen(wire.id) {
                                             match crate::crypto::mls::join_group(&welcome) {
-                                                Ok(gid) => { chat_id = format!("group:{gid}"); body = format!("[Dołączono do grupy MLS: {gid}]"); send_ack(&chat_id, wire.id); }
+                                                Ok(gid) => {
+                                                    chat_id = format!("group:{gid}");
+                                                    body = format!("[Dołączono do grupy MLS: {gid}]");
+                                                    crate::state::MLS_GROUP_MEMBERS.write().entry(gid.clone()).or_default();
+                                                    persist_mls_best_effort();
+                                                    send_ack(&chat_id, wire.id);
+                                                }
                                                 Err(e) => { body = format!("[błąd MLS welcome: {e}]"); }
                                             }
                                         } else { should_push = false; }

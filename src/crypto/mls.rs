@@ -94,6 +94,7 @@ pub fn decrypt_group_message(provider: &OpenMlsRustCrypto, group: &mut MlsGroup,
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
+use dioxus::prelude::ReadableExt;
 
 pub struct GroupRuntime {
     pub provider: OpenMlsRustCrypto,
@@ -117,6 +118,12 @@ pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32])
     let sealed = crate::crypto::e2ee::seal_local(storage_key, &plain).map_err(|e| e.to_string())?;
     let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     store.save(b"mls_group_ids", &sealed, true).map_err(|e| e.to_string())?;
+
+    // zapisz też mapę członków (z globalnego stanu)
+    let members = crate::state::MLS_GROUP_MEMBERS.read().clone();
+    let plain2 = bitcode::encode(&members);
+    let sealed2 = crate::crypto::e2ee::seal_local(storage_key, &plain2).map_err(|e| e.to_string())?;
+    store.save(b"mls_group_members", &sealed2, true).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -126,6 +133,14 @@ pub fn load_mls_state_from_db(db_path: &std::path::Path, storage_key: &[u8;32]) 
     let Some(sealed): Option<Vec<u8>> = store.read(b"mls_group_ids").map_err(|e| e.to_string())? else { return Ok(vec![]); };
     let plain = crate::crypto::e2ee::open_local(storage_key, &sealed).map_err(|e| e.to_string())?;
     let ids: Vec<String> = bitcode::decode(&plain).map_err(|e| e.to_string())?;
+
+    if let Some(sealed2) = store.read::<Vec<u8>>(b"mls_group_members").map_err(|e| e.to_string())? {
+        if let Ok(plain2) = crate::crypto::e2ee::open_local(storage_key, &sealed2) {
+            if let Ok(members) = bitcode::decode::<std::collections::HashMap<String, Vec<String>>>(&plain2) {
+                *crate::state::MLS_GROUP_MEMBERS.write() = members;
+            }
+        }
+    }
     Ok(ids)
 }
 

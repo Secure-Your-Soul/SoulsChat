@@ -81,6 +81,7 @@ pub fn mls_my_key_package_hex() -> Result<String, String> { crate::crypto::mls::
 pub fn mls_create_group(name: &str) -> Result<String, String> {
     let id = crate::crypto::mls::create_group(name)?;
     crate::state::MLS_GROUP_MEMBERS.write().entry(id.clone()).or_default();
+    crate::network::persist_mls_best_effort();
     Ok(id)
 }
 pub fn mls_group_members(group_id: &str) -> Vec<String> {
@@ -97,6 +98,7 @@ pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
     let bytes = e2ee::from_hex(welcome_hex)?;
     let gid = crate::crypto::mls::join_group(&bytes)?;
     crate::state::MLS_GROUP_MEMBERS.write().entry(gid.clone()).or_default();
+    crate::network::persist_mls_best_effort();
     Ok(gid)
 }
 
@@ -120,6 +122,8 @@ pub fn mls_add_and_invite_nym(group_id: &str, key_package_hex: &str, recipient_n
     if !entry.iter().any(|x| x == recipient_nym) {
         entry.push(recipient_nym.to_string());
     }
+    drop(map);
+    crate::network::persist_mls_best_effort();
     Ok(())
 }
 
