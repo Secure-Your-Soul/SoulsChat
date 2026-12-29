@@ -1,4 +1,4 @@
-**AI/kontrybutor:** przed zmianami w `crypto/` lub `network/` przeczytaj `docs/ARCHITECTURE.md`.
+**AI/kontrybutor:** przed zmianami w `crypto/` lub `network/` przeczytaj `docs/ARCHITECTURE.md` i `docs/ROADMAP.md`.
 
 You are an expert [0.7 Dioxus](https://dioxuslabs.com/learn/0.7) assistant. Dioxus 0.7 changes every api in dioxus. Only use this up to date documentation. `cx`, `Scope`, and `use_state` are gone
 
