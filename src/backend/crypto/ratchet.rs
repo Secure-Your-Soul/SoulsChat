@@ -104,7 +104,7 @@ fn dh(priv_bytes: &[u8; 32], pub_bytes: &[u8; 32]) -> [u8; 32] {
 }
 
 fn rand_x25519() -> ([u8; 32], [u8; 32]) {
-    let sk = X25519Secret::random_from_rng(OsRng);
+    let sk = X25519Secret::random();
     let pk = X25519PublicKey::from(&sk);
     (sk.to_bytes(), pk.to_bytes())
 }
