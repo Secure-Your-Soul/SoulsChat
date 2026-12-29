@@ -82,3 +82,19 @@ pub fn mls_add_member_hex(group_id: &str, key_package_hex: &str) -> Result<(Stri
 pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
     let bytes = e2ee::from_hex(welcome_hex)?; crate::crypto::mls::join_group(&bytes)
 }
+
+/// Dodaj członka i wyślij mu Welcome przez Nym (auto-flow).
+pub fn mls_add_and_invite_nym(group_id: &str, key_package_hex: &str, recipient_nym: &str) -> Result<(), String> {
+    let (commit, welcome) = mls_add_member(group_id, key_package_hex)?;
+    // wyślij welcome do nowego członka
+    if !network::send_mls_welcome(recipient_nym.to_string(), welcome) {
+        return Err("Nie udało się wysłać MLS Welcome".into());
+    }
+    // commit można rozesłać do istniejących członków (tu minimalnie: lokalny stan już zaktualizowany)
+    let _ = commit;
+    Ok(())
+}
+
+pub fn mls_send_commit_nym(recipient_nym: &str, group_id: &str, commit: Vec<u8>) -> bool {
+    network::send_mls_commit(recipient_nym.to_string(), group_id.to_string(), commit)
+}

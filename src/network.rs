@@ -81,7 +81,13 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Encode, Decode, Debug)]
-enum WireKind { Msg(String), Ack(u64), GroupMsg { group_id: String, mls_ciphertext: Vec<u8> } }
+enum WireKind {
+    Msg(String),
+    Ack(u64),
+    GroupMsg { group_id: String, mls_ciphertext: Vec<u8> },
+    MlsWelcome { welcome: Vec<u8> },
+    MlsCommit { group_id: String, commit: Vec<u8> },
+}
 
 #[derive(Clone, Encode, Decode, Debug)]
 struct WireMessage { id: u64, ts_ms: i64, kind: WireKind }
@@ -225,6 +231,22 @@ pub fn start_mixnet() {
                                             should_push = false;
                                         }
                                     }
+                                    WireKind::MlsWelcome { welcome } => {
+                                        if mark_seen(wire.id) {
+                                            match crate::crypto::mls::join_group(&welcome) {
+                                                Ok(gid) => { chat_id = format!("group:{gid}"); body = format!("[Dołączono do grupy MLS: {gid}]"); send_ack(&chat_id, wire.id); }
+                                                Err(e) => { body = format!("[błąd MLS welcome: {e}]"); }
+                                            }
+                                        } else { should_push = false; }
+                                    }
+                                    WireKind::MlsCommit { group_id, commit } => {
+                                        if mark_seen(wire.id) {
+                                            match crate::crypto::mls::receive_group(&group_id, &commit) {
+                                                Ok(_) => { chat_id = format!("group:{group_id}"); body = format!("[Zaktualizowano grupę MLS: {group_id}]"); send_ack(&chat_id, wire.id); }
+                                                Err(e) => { chat_id = format!("group:{group_id}"); body = format!("[błąd MLS commit: {e}]"); }
+                                            }
+                                        } else { should_push = false; }
+                                    }
                                 }
                             } else {
                                 // kompatybilność ze starym payloadem (sam tekst)
@@ -267,6 +289,26 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
     let payload = ratchet::encrypt_message(me, &my_nym, st, plaintext).map_err(|e| format!("Błąd szyfrowania: {e}"))?;
     SESSIONS.write().insert(to.to_string(), st.clone());
     Ok(payload)
+}
+
+pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
+    let wire = WireMessage { id: rand_id(), ts_ms: now_ms(), kind: WireKind::MlsWelcome { welcome } };
+    let plain = bitcode::encode(&wire);
+    let payload = match encrypt_payload_for_peer(&recipient, &plain) {
+        Ok(p) => p,
+        Err(e) => { *NYM_STATUS.write() = e; return false; }
+    };
+    send_raw(&recipient, payload)
+}
+
+pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> bool {
+    let wire = WireMessage { id: rand_id(), ts_ms: now_ms(), kind: WireKind::MlsCommit { group_id, commit } };
+    let plain = bitcode::encode(&wire);
+    let payload = match encrypt_payload_for_peer(&recipient, &plain) {
+        Ok(p) => p,
+        Err(e) => { *NYM_STATUS.write() = e; return false; }
+    };
+    send_raw(&recipient, payload)
 }
 
 pub fn send_group_mixnet_message(group_id: impl Into<String>, text: impl Into<String>, recipients: Vec<String>) -> bool {
@@ -333,4 +375,26 @@ fn start_retry_loop() {
         }
         for (to, payload) in resend { let _ = send_raw(&to, payload); }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_msg_roundtrip() {
+        let w = WireMessage { id: 42, ts_ms: 123, kind: WireKind::Msg("hi".into()) };
+        let b = bitcode::encode(&w);
+        let d: WireMessage = bitcode::decode(&b).unwrap();
+        assert_eq!(d.id, 42);
+        match d.kind { WireKind::Msg(body) => assert_eq!(body, "hi"), _ => panic!("wrong variant") }
+    }
+
+    #[test]
+    fn wire_ack_roundtrip() {
+        let w = WireMessage { id: 7, ts_ms: 1, kind: WireKind::Ack(42) };
+        let b = bitcode::encode(&w);
+        let d: WireMessage = bitcode::decode(&b).unwrap();
+        match d.kind { WireKind::Ack(id) => assert_eq!(id, 42), _ => panic!("wrong variant") }
+    }
 }
