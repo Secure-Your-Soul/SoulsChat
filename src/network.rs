@@ -324,6 +324,7 @@ pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
         Ok(p) => p,
         Err(e) => { *NYM_STATUS.write() = e; return false; }
     };
+    pending().lock().unwrap().insert(wire.id, PendingMsg { to: recipient.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
     send_raw(&recipient, payload)
 }
 
@@ -334,6 +335,7 @@ pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> 
         Ok(p) => p,
         Err(e) => { *NYM_STATUS.write() = e; return false; }
     };
+    pending().lock().unwrap().insert(wire.id, PendingMsg { to: recipient.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
     send_raw(&recipient, payload)
 }
 
