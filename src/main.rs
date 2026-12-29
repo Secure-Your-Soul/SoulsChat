@@ -5,6 +5,7 @@ mod database;
 mod e2ee;
 mod ratchet;
 mod mls_group;
+mod platforms;
 mod network;
 mod state;
 
