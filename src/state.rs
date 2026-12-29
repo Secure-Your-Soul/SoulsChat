@@ -1,5 +1,5 @@
-use crate::e2ee::{Identity, PublicBundle};
-use crate::ratchet::SessionState;
+use crate::crypto::e2ee::{Identity, PublicBundle};
+use crate::crypto::ratchet::SessionState;
 use dioxus::prelude::*;
 use std::collections::HashMap;
 use tokio::sync::mpsc;

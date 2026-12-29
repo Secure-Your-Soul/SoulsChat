@@ -1,5 +1,5 @@
-use crate::e2ee;
-use crate::mls_group;
+use crate::crypto::e2ee;
+use crate::crypto::mls;
 use crate::network;
 use crate::platforms::{PeerId, PlatformKind, WirePacket};
 use crate::state::{NYM_ADDRESS, NYM_STATUS, VERIFIED_PEERS};
@@ -65,11 +65,11 @@ pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
 }
 
 // MLS / grupy (niezależne od UI)
-pub fn mls_my_key_package_hex() -> Result<String, String> { mls_group::my_key_package().map(|b| e2ee::to_hex(&b)) }
-pub fn mls_create_group(name: &str) -> Result<String, String> { mls_group::create_group(name) }
+pub fn mls_my_key_package_hex() -> Result<String, String> { crate::crypto::mls::my_key_package().map(|b| e2ee::to_hex(&b)) }
+pub fn mls_create_group(name: &str) -> Result<String, String> { crate::crypto::mls::create_group(name) }
 pub fn mls_add_member(group_id: &str, key_package_hex: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
-    let bytes = e2ee::from_hex(key_package_hex)?; mls_group::add_member(group_id, &bytes)
+    let bytes = e2ee::from_hex(key_package_hex)?; crate::crypto::mls::add_member(group_id, &bytes)
 }
 pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
-    let bytes = e2ee::from_hex(welcome_hex)?; mls_group::join_group(&bytes)
+    let bytes = e2ee::from_hex(welcome_hex)?; crate::crypto::mls::join_group(&bytes)
 }

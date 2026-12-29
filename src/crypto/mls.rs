@@ -114,17 +114,17 @@ pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32])
     let Some(rt) = g.as_ref() else { return Ok(()); };
     let ids: Vec<String> = rt.groups.keys().cloned().collect();
     let plain = bitcode::encode(&ids);
-    let sealed = crate::e2ee::seal_local(storage_key, &plain).map_err(|e| e.to_string())?;
-    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    let sealed = crate::crypto::e2ee::seal_local(storage_key, &plain).map_err(|e| e.to_string())?;
+    let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     store.save(b"mls_group_ids", &sealed, true).map_err(|e| e.to_string())?;
     Ok(())
 }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 pub fn load_mls_state_from_db(db_path: &std::path::Path, storage_key: &[u8;32]) -> Result<Vec<String>, String> {
-    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     let Some(sealed): Option<Vec<u8>> = store.read(b"mls_group_ids").map_err(|e| e.to_string())? else { return Ok(vec![]); };
-    let plain = crate::e2ee::open_local(storage_key, &sealed).map_err(|e| e.to_string())?;
+    let plain = crate::crypto::e2ee::open_local(storage_key, &sealed).map_err(|e| e.to_string())?;
     let ids: Vec<String> = bitcode::decode(&plain).map_err(|e| e.to_string())?;
     Ok(ids)
 }

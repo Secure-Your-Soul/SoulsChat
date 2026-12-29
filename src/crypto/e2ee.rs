@@ -363,7 +363,7 @@ pub fn init_e2ee(password: &str) {
         if let Ok(bytes) = id.to_encrypted_bytes(password) { let _ = std::fs::write(&path, bytes); }
         id
     };
-    crate::mls_group::init_mls(&identity.x25519_public_bytes());
+    crate::crypto::mls::init_mls(&identity.x25519_public_bytes());
     *E2EE_IDENTITY.write() = Some(identity);
 }
 
@@ -387,7 +387,7 @@ pub fn persist_sessions_to_db(db_path: &std::path::Path) -> Result<(), String> {
     let sessions = SESSIONS.read().clone();
     let plain = bitcode::encode(&sessions);
     let sealed = seal_local(&key, &plain)?;
-    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     store.save(b"e2ee_sessions", &sealed, true).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -399,10 +399,10 @@ pub fn load_sessions_from_db(db_path: &std::path::Path) -> Result<(), String> {
         let Some(id) = id.as_ref() else { return Ok(()); };
         id.storage_key()
     };
-    let store = crate::database::Store::open(db_path).map_err(|e| e.to_string())?;
+    let store = crate::storage::fjall_store::Store::open(db_path).map_err(|e| e.to_string())?;
     let Some(sealed): Option<Vec<u8>> = store.read(b"e2ee_sessions").map_err(|e| e.to_string())? else { return Ok(()); };
     let plain = open_local(&key, &sealed)?;
-    let sessions: std::collections::HashMap<String, crate::ratchet::SessionState> = bitcode::decode(&plain).map_err(|e| e.to_string())?;
+    let sessions: std::collections::HashMap<String, crate::crypto::ratchet::SessionState> = bitcode::decode(&plain).map_err(|e| e.to_string())?;
     *SESSIONS.write() = sessions;
     Ok(())
 }

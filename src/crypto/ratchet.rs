@@ -1,4 +1,4 @@
-use crate::e2ee::{self, Identity, PublicBundle};
+use crate::crypto::e2ee::{self, Identity, PublicBundle};
 use bitcode::{Decode, Encode};
 use chacha20poly1305::{aead::{Aead, KeyInit, OsRng}, XChaCha20Poly1305, XNonce};
 use rand_core::RngCore;
@@ -309,4 +309,25 @@ pub fn decrypt_message(_me: &Identity, st: &mut SessionState, payload: &[u8]) ->
 
 pub fn session_fingerprint(st: &SessionState) -> String {
     e2ee::fingerprint_from_parts(&st.peer_x25519_identity, &st.peer_mlkem, &st.peer_ed25519)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crypto::e2ee::Identity;
+
+    #[test]
+    fn ratchet_roundtrip() {
+        let a = Identity::generate();
+        let b = Identity::generate();
+        let b_bundle = b.public_bundle();
+        let mut sa = init_session_as_sender(&a, "b".into(), &b_bundle).unwrap();
+        let msg = b"hello";
+        let env = encrypt_message(&a, "a", &mut sa, msg).unwrap();
+        // receiver init
+        let env_dec: RatchetEnvelope = bitcode::decode(&env).unwrap();
+        let mut sb = init_session_as_receiver(&b, "a".into(), &a.public_bundle(), env_dec.bootstrap_kem_ct.as_ref().unwrap(), env_dec.bootstrap_eph_x25519.as_ref().unwrap(), env_dec.header.dh_pub).unwrap();
+        let (_from, pt) = decrypt_message(&b, &mut sb, &env).unwrap();
+        assert_eq!(pt, msg);
+    }
 }
