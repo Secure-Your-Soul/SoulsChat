@@ -89,7 +89,8 @@ pub async fn run_nym_backend(
     }
 }
 use crate::e2ee;
-use crate::state::{ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES};
+use crate::ratchet;
+use crate::state::{ChatMessage, E2EE_IDENTITY, NYM_ADDRESS, NYM_CMD_TX, NYM_MESSAGES, NYM_STATUS, PEER_BUNDLES, SESSIONS};
 use dioxus::prelude::{spawn, ReadableExt, WritableExt};
 
 pub fn start_mixnet() {
@@ -129,17 +130,56 @@ pub fn start_mixnet() {
 
                     let id_guard = E2EE_IDENTITY.read();
                     if let Some(id) = id_guard.as_ref() {
-                        let peers = PEER_BUNDLES.read().clone();
-                        let mut decrypted = None;
-                        for (peer_addr, _) in peers.iter() {
-                            if let Ok(bytes) = e2ee::decrypt_with(id, &payload) {
-                                decrypted = Some((peer_addr.clone(), String::from_utf8_lossy(&bytes).to_string()));
+                        // 1) spróbuj istniejących sesji ratcheta
+                        let mut sessions = SESSIONS.read().clone();
+                        let mut handled = false;
+                        for (peer_addr, st) in sessions.iter_mut() {
+                            if let Ok((sender_nym, bytes)) = ratchet::decrypt_message(id, st, &payload) {
+                                chat_id = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
+                                body = String::from_utf8_lossy(&bytes).to_string();
+                                SESSIONS.write().insert(peer_addr.clone(), st.clone());
+                                handled = true;
                                 break;
                             }
                         }
-                        if let Some((peer_addr, plain)) = decrypted {
-                            chat_id = peer_addr;
-                            body = plain;
+
+                        // 2) jeśli brak sesji, spróbuj zainicjalizować z bootstrapu (wymaga znanego bundle peera)
+                        if !handled {
+                            if let Ok(env) = bitcode::decode::<ratchet::RatchetEnvelope>(&payload) {
+                                if env.ver == 3 {
+                                    if let (Some(kem_ct), Some(eph)) = (env.bootstrap_kem_ct.as_ref(), env.bootstrap_eph_x25519.as_ref()) {
+                                        let peers = PEER_BUNDLES.read().clone();
+                                        if let Some((peer_addr, bundle)) = peers.iter().find(|(addr, b)| *addr == &env.sender_nym || b.ed25519 == env.sender_ed25519).map(|(a,b)|(a.clone(), b.clone())) {
+                                            match ratchet::init_session_as_receiver(id, peer_addr.clone(), &bundle, kem_ct, eph, env.header.dh_pub) {
+                                                Ok(mut st) => {
+                                                    if let Ok((sender_nym, bytes)) = ratchet::decrypt_message(id, &mut st, &payload) {
+                                                        chat_id = if sender_nym.is_empty() { peer_addr.clone() } else { sender_nym };
+                                                        body = String::from_utf8_lossy(&bytes).to_string();
+                                                        SESSIONS.write().insert(peer_addr.clone(), st);
+                                                        handled = true;
+                                                    }
+                                                }
+                                                Err(e) => { body = format!("[błąd sesji: {e}]"); handled = true; }
+                                            }
+                                        } else {
+                                            body = "[brak klucza nadawcy - zaimportuj bundle]".to_string();
+                                            handled = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3) fallback: stary format Envelope v2
+                        if !handled {
+                            let peers = PEER_BUNDLES.read().clone();
+                            for (peer_addr, _) in peers.iter() {
+                                if let Ok(bytes) = e2ee::decrypt_with(id, &payload) {
+                                    chat_id = peer_addr.clone();
+                                    body = String::from_utf8_lossy(&bytes).to_string();
+                                    break;
+                                }
+                            }
                         }
                     }
 
@@ -175,13 +215,27 @@ pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bo
         return false;
     };
 
-    let payload = match e2ee::encrypt_for(&peer, me, text.as_bytes()) {
+    let my_nym = NYM_ADDRESS.read().clone();
+
+    // sesja ratcheta (PFS/PCS) - tworzona przy pierwszej wiadomości
+    let mut sessions = SESSIONS.read().clone();
+    let st = if let Some(st) = sessions.get_mut(&to) {
+        st
+    } else {
+        match ratchet::init_session_as_sender(me, to.clone(), &peer) {
+            Ok(st) => { sessions.insert(to.clone(), st); sessions.get_mut(&to).unwrap() }
+            Err(e) => { *NYM_STATUS.write() = format!("Błąd inicjalizacji sesji: {e}"); return false; }
+        }
+    };
+
+    let payload = match ratchet::encrypt_message(me, &my_nym, st, text.as_bytes()) {
         Ok(p) => p,
         Err(e) => {
             *NYM_STATUS.write() = format!("Błąd szyfrowania: {e}");
             return false;
         }
     };
+    SESSIONS.write().insert(to.clone(), st.clone());
 
     tx.send(NetCommand::SendMessage { to, payload }).is_ok()
 }

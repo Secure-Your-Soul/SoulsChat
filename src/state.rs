@@ -1,4 +1,5 @@
 use crate::e2ee::{Identity, PublicBundle};
+use crate::ratchet::SessionState;
 use dioxus::prelude::*;
 use std::collections::HashMap;
 use tokio::sync::mpsc;
@@ -24,3 +25,5 @@ pub static NYM_CMD_TX: GlobalSignal<Option<mpsc::UnboundedSender<NetCommand>>> =
 
 pub static E2EE_IDENTITY: GlobalSignal<Option<Identity>> = Signal::global(|| None);
 pub static PEER_BUNDLES: GlobalSignal<HashMap<String, PublicBundle>> = Signal::global(HashMap::new);
+pub static SESSIONS: GlobalSignal<HashMap<String, SessionState>> = Signal::global(HashMap::new);
+pub static VERIFIED_PEERS: GlobalSignal<HashMap<String, bool>> = Signal::global(HashMap::new); // nym -> verified

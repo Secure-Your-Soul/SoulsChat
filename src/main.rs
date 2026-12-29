@@ -3,6 +3,8 @@ use crate::views::App;
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 mod database;
 mod e2ee;
+mod ratchet;
+mod mls_group;
 mod network;
 mod state;
 
