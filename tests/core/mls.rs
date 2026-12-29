@@ -6,7 +6,7 @@ fn setup() {
     if g.is_none() {
         *g = Some(GroupRuntime {
             provider: SoulsMlsProvider::default(),
-            identity: MlsIdentity::new(b"test-identity"),
+            identity: MlsIdentity::new(b"test-identity").unwrap(),
             groups: HashMap::new(),
         });
     }
@@ -17,7 +17,7 @@ fn mls_create_add_join_send_receive() {
     setup();
     let gid = mls::create_group("test").unwrap();
     let bob_provider = SoulsMlsProvider::default();
-    let bob = MlsIdentity::new(b"bob");
+    let bob = MlsIdentity::new(b"bob").unwrap();
     let bob_kp = bob.key_package_bytes(&bob_provider).unwrap();
 
     let (_commit, welcome) = mls::add_member(&gid, &bob_kp).unwrap();
