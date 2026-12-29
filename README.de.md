@@ -113,23 +113,28 @@ dx serve --platform web
 
 ```text
 src/
-├─ main.rs             # Einstiegspunkt der App
-├─ actions.rs          # UI-Aktionen (einfache API für UI)
-├─ network.rs          # Nachrichtenfluss / Wire / Ack / Retry
-├─ state.rs            # App-Zustand
-├─ crypto/
-│  ├─ e2ee.rs          # Identität, Verschlüsselung, Signaturen
-│  ├─ ratchet.rs       # 1:1 Double-Ratchet-Sitzungsschicht
-│  └─ mls.rs           # MLS-Gruppenunterstützung
-├─ platforms/
-│  ├─ mod.rs           # Gemeinsame Plattform-Schnittstelle / Router
-│  ├─ nym.rs           # Nym-Adapter
-│  ├─ matrix.rs        # Matrix-Adapter (Slot)
-│  └─ reticulum.rs     # Reticulum-Adapter (Slot)
-├─ storage/
-│  └─ fjall_store.rs   # Lokaler Fjall-Speicher
-├─ components/         # UI-Komponenten
-└─ views/              # App-Ansichten
+├─ main.rs                 # Einstiegspunkt der App
+├─ backend/                # Logik / Krypto / Netzwerk / Storage
+│  ├─ actions.rs           # UI-Aktionen (einfache API für UI)
+│  ├─ network.rs           # Nachrichtenfluss / Wire / Ack / Retry
+│  ├─ state.rs             # App-Zustand
+│  ├─ crypto/
+│  │  ├─ e2ee.rs           # Identität, Verschlüsselung, Signaturen
+│  │  ├─ ratchet.rs        # 1:1 Double-Ratchet-Sitzungsschicht
+│  │  └─ mls.rs            # MLS-Gruppenunterstützung
+│  ├─ platforms/
+│  │  ├─ mod.rs            # Gemeinsame Plattform-Schnittstelle / Router
+│  │  ├─ nym.rs            # Nym-Adapter
+│  │  ├─ matrix.rs         # Matrix-Adapter (Slot)
+│  │  └─ reticulum.rs      # Reticulum-Adapter (Slot)
+│  └─ storage/
+│     └─ fjall_store.rs    # Lokaler Fjall-Speicher
+└─ frontend/               # UI
+   ├─ components/          # UI-Komponenten
+   └─ views/               # App-Ansichten
+
+docs/ARCHITECTURE.md       # Wie es funktioniert (zuerst lesen / auch für AI)
+tests/                     # Testordner
 ```
 
 ## Lizenz

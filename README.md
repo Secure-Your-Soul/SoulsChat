@@ -116,23 +116,28 @@ dx serve --platform web
 
 ```text
 src/
-├─ main.rs             # App entrypoint
-├─ actions.rs          # UI-ready actions (simple API for UI)
-├─ network.rs          # Message flow / wire / ack / retry
-├─ state.rs            # App state
-├─ crypto/
-│  ├─ e2ee.rs          # Identity, encryption, signatures
-│  ├─ ratchet.rs       # 1:1 Double Ratchet session layer
-│  └─ mls.rs           # MLS group support
-├─ platforms/
-│  ├─ mod.rs           # Shared platform interface / router
-│  ├─ nym.rs           # Nym adapter
-│  ├─ matrix.rs        # Matrix adapter (slot)
-│  └─ reticulum.rs     # Reticulum adapter (slot)
-├─ storage/
-│  └─ fjall_store.rs   # Local Fjall storage
-├─ components/         # UI components
-└─ views/              # App views
+├─ main.rs                 # App entrypoint
+├─ backend/                # Logic / crypto / network / storage
+│  ├─ actions.rs           # UI-ready actions (simple API for UI)
+│  ├─ network.rs           # Message flow / wire / ack / retry
+│  ├─ state.rs             # App state
+│  ├─ crypto/
+│  │  ├─ e2ee.rs           # Identity, encryption, signatures
+│  │  ├─ ratchet.rs        # 1:1 Double Ratchet session layer
+│  │  └─ mls.rs            # MLS group support
+│  ├─ platforms/
+│  │  ├─ mod.rs            # Shared platform interface / router
+│  │  ├─ nym.rs            # Nym adapter
+│  │  ├─ matrix.rs         # Matrix adapter (slot)
+│  │  └─ reticulum.rs      # Reticulum adapter (slot)
+│  └─ storage/
+│     └─ fjall_store.rs    # Local Fjall storage
+└─ frontend/               # UI
+   ├─ components/          # UI components
+   └─ views/               # App views
+
+docs/ARCHITECTURE.md       # How it works (read first / AI should read this)
+tests/                     # Test folder
 ```
 
 ## License

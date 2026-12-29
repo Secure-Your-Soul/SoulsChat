@@ -53,6 +53,7 @@ impl MlsIdentity {
 fn build_group(provider: &SoulsMlsProvider, me: &MlsIdentity, _group_id: &[u8]) -> Result<MlsGroup, String> {
     MlsGroup::builder()
         .ciphersuite(me.ciphersuite)
+        .use_ratchet_tree_extension(true)
         .build(provider, &me.signer, me.credential_with_key.clone())
         .map_err(|e| format!("{e:?}"))
 }
@@ -242,4 +243,43 @@ pub fn receive_group(group_id_hex: &str, msg_bytes: &[u8]) -> Result<Option<Vec<
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;
     decrypt_group_message(&rt.provider, group, msg_bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() {
+        // init global MLS runtime once
+        let mut g = groups().lock().unwrap();
+        if g.is_none() {
+            *g = Some(GroupRuntime { provider: SoulsMlsProvider::default(), identity: MlsIdentity::new(b"test-identity"), groups: HashMap::new() });
+        }
+    }
+
+    #[test]
+    fn mls_create_add_join_send_receive() {
+        setup();
+        // alice creates group
+        let gid = create_group("test").unwrap();
+        // bob identity/keypackage
+        let bob_provider = SoulsMlsProvider::default();
+        let bob = MlsIdentity::new(b"bob");
+        let bob_kp = bob.key_package_bytes(&bob_provider).unwrap();
+
+        let (commit, welcome) = add_member(&gid, &bob_kp).unwrap();
+        assert!(!commit.is_empty());
+        assert!(!welcome.is_empty());
+
+        // bob joins
+        let bob_group = join_from_welcome(&bob_provider, &welcome).unwrap();
+        let bob_gid = hex(bob_group.group_id().as_slice());
+        assert_eq!(bob_gid, gid);
+
+        // alice sends
+        let ct = send_group(&gid, b"hello group").unwrap();
+        let mut bob_group2 = bob_group;
+        let pt = decrypt_group_message(&bob_provider, &mut bob_group2, &ct).unwrap();
+        assert_eq!(pt, Some(b"hello group".to_vec()));
+    }
 }
