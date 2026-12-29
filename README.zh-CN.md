@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSoulsChat&size=square&mode=dark&font=geist&subtitle=%E4%BD%BF%E7%94%A8+Rust+%E6%9E%84%E5%BB%BA%E7%9A%84%E7%A7%81%E5%AF%86%E9%80%9A%E8%AE%AF%E5%BA%94%E7%94%A8%EF%BC%9ANym+mixnet+%E4%BC%A0%E8%BE%93%E4%B8%8E%E7%8E%B0%E4%BB%A3%E7%AB%AF%E5%88%B0%E7%AB%AF%E5%8A%A0%E5%AF%86%E3%80%82&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
+![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSouls&size=square&mode=dark&font=geist&subtitle=%E4%BD%BF%E7%94%A8+Rust+%E6%9E%84%E5%BB%BA%E7%9A%84%E7%A7%81%E5%AF%86%E9%80%9A%E8%AE%AF%E5%BA%94%E7%94%A8%EF%BC%9ANym+mixnet+%E4%BC%A0%E8%BE%93%E4%B8%8E%E7%8E%B0%E4%BB%A3%E7%AB%AF%E5%88%B0%E7%AB%AF%E5%8A%A0%E5%AF%86%E3%80%82&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
 
 [![GitHub Stars](https://www.shieldcn.dev/github/stars/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/stargazers)
 [![GitHub Forks](https://www.shieldcn.dev/github/forks/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/forks)
