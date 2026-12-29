@@ -1,7 +1,6 @@
-// Testy specyficzne dla Android.
+// Testy specyficzne dla android.
 
 #[test]
 fn android_cfg_compiles() {
-    let is_android = cfg!(target_os = "android");
-    assert!(is_android || !is_android);
+    let _ = cfg!(target_os = "android");
 }

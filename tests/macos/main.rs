@@ -1,7 +1,6 @@
-// Testy specyficzne dla macOS.
+// Testy specyficzne dla macos.
 
 #[test]
 fn macos_cfg_compiles() {
-    let is_macos = cfg!(target_os = "macos");
-    assert!(is_macos || !is_macos);
+    let _ = cfg!(target_os = "macos");
 }
