@@ -105,23 +105,28 @@ dx serve --platform web
 
 ```text
 src/
-├─ main.rs             # Punto de entrada de la app
-├─ actions.rs          # Acciones listas para UI (API simple para UI)
-├─ network.rs          # Flujo de mensajes / wire / ack / retry
-├─ state.rs            # Estado de la app
-├─ crypto/
-│  ├─ e2ee.rs          # Identidad, cifrado, firmas
-│  ├─ ratchet.rs       # Capa de sesión 1:1 Double Ratchet
-│  └─ mls.rs           # Soporte de grupos MLS
-├─ platforms/
-│  ├─ mod.rs           # Interfaz común de plataformas / router
-│  ├─ nym.rs           # Adaptador Nym
-│  ├─ matrix.rs        # Adaptador Matrix (slot)
-│  └─ reticulum.rs     # Adaptador Reticulum (slot)
-├─ storage/
-│  └─ fjall_store.rs   # Almacenamiento local Fjall
-├─ components/         # Componentes UI
-└─ views/              # Vistas de la app
+├─ main.rs                 # App entrypoint
+├─ backend/                # Logic / crypto / network / storage
+│  ├─ actions.rs           # UI-ready actions (simple API for UI)
+│  ├─ network.rs           # Message flow / wire / ack / retry
+│  ├─ state.rs             # App state
+│  ├─ crypto/
+│  │  ├─ e2ee.rs           # Identity, encryption, signatures
+│  │  ├─ ratchet.rs        # 1:1 Double Ratchet session layer
+│  │  └─ mls.rs            # MLS group support
+│  ├─ platforms/
+│  │  ├─ mod.rs            # Shared platform interface / router
+│  │  ├─ nym.rs            # Nym adapter
+│  │  ├─ matrix.rs         # Matrix adapter (slot)
+│  │  └─ reticulum.rs      # Reticulum adapter (slot)
+│  └─ storage/
+│     └─ fjall_store.rs    # Local Fjall storage
+└─ frontend/               # UI
+   ├─ components/          # UI components
+   └─ views/               # App views
+
+docs/ARCHITECTURE.md       # How it works (read first / AI should read this)
+tests/                     # Test folder
 ```
 
 ## Licencia

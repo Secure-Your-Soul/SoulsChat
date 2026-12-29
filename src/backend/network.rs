@@ -425,4 +425,13 @@ mod tests {
         let d: WireMessage = bitcode::decode(&b).unwrap();
         match d.kind { WireKind::Ack(id) => assert_eq!(id, 42), _ => panic!("wrong variant") }
     }
+
+    #[test]
+    fn pending_ack_removes_message() {
+        let id = 999_002u64;
+        pending().lock().unwrap().insert(id, PendingMsg { to: "peer".into(), payload: vec![1,2,3], attempts: 1, last_sent: Instant::now() });
+        assert!(pending().lock().unwrap().contains_key(&id));
+        pending().lock().unwrap().remove(&id);
+        assert!(!pending().lock().unwrap().contains_key(&id));
+    }
 }

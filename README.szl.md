@@ -114,23 +114,28 @@ dx serve --platform web
 
 ```text
 src/
-├─ main.rs             # Punkt sztartowy aplikacyje
-├─ actions.rs          # Gotowce pod UI (proste API dlo UI)
-├─ network.rs          # Przepływ wiadōmości / wire / ack / retry
-├─ state.rs            # Stan aplikacyje
-├─ crypto/
-│  ├─ e2ee.rs          # Tożsamość, szyfrowanie, podpisy
-│  ├─ ratchet.rs       # Warstwa sesyji 1:1 Double Ratchet
-│  └─ mls.rs           # Ôbsuga grup MLS
-├─ platforms/
-│  ├─ mod.rs           # Spōlny interfejs platform / router
-│  ├─ nym.rs           # Adapter Nym
-│  ├─ matrix.rs        # Adapter Matrix (slot)
-│  └─ reticulum.rs     # Adapter Reticulum (slot)
-├─ storage/
-│  └─ fjall_store.rs   # Lokalny zapis Fjall
-├─ components/         # Kōmpōnenty UI
-└─ views/              # Widoki aplikacyje
+├─ main.rs                 # Punkt sztartowy aplikacyje
+├─ backend/                # Logika / crypto / nec / storage
+│  ├─ actions.rs           # Gotowce pod UI (proste API dlo UI)
+│  ├─ network.rs           # Przepływ wiadōmości / wire / ack / retry
+│  ├─ state.rs             # Stan aplikacyje
+│  ├─ crypto/
+│  │  ├─ e2ee.rs           # Tożsamość, szyfrowanie, podpisy
+│  │  ├─ ratchet.rs        # Warstwa sesyji 1:1 Double Ratchet
+│  │  └─ mls.rs            # Ôbsuga grup MLS
+│  ├─ platforms/
+│  │  ├─ mod.rs            # Spōlny interfejs platform / router
+│  │  ├─ nym.rs            # Adapter Nym
+│  │  ├─ matrix.rs         # Adapter Matrix (slot)
+│  │  └─ reticulum.rs      # Adapter Reticulum (slot)
+│  └─ storage/
+│     └─ fjall_store.rs    # Lokalny zapis Fjall
+└─ frontend/               # UI
+   ├─ components/          # Kōmpōnenty UI
+   └─ views/               # Widoki aplikacyje
+
+docs/ARCHITECTURE.md       # Jak to funguje (czytej piyrsze / AI tyż)
+tests/                     # Katalog testōw
 ```
 
 ## Licyncyjŏ

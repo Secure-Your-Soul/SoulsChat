@@ -9,7 +9,6 @@ use blake3;
 use pqcrypto_mlkem::mlkem1024;
 use pqcrypto_traits::kem::{Ciphertext as _, PublicKey as _, SecretKey as _, SharedSecret as _};
 use rand_core::RngCore;
-use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519Secret};
 
 #[derive(Clone, Encode, Decode)]
@@ -134,11 +133,7 @@ impl Identity {
 
     pub fn fingerprint(&self) -> String {
         let b = self.public_bundle();
-        let mut hasher = Sha256::new();
-        hasher.update(b.x25519);
-        hasher.update(&b.mlkem);
-        hasher.update(b.ed25519);
-        to_hex(&hasher.finalize()[..16]) // krótki fingerprint do porównania
+        fingerprint_from_parts(&b.x25519, &b.mlkem, &b.ed25519)
     }
 }
 
@@ -299,11 +294,13 @@ pub fn decode_public_bundle(bytes: &[u8]) -> Result<PublicBundle, String> {
 }
 
 pub fn fingerprint_from_parts(x25519: &[u8;32], mlkem: &[u8], ed25519: &[u8;32]) -> String {
-    let mut hasher = Sha256::new();
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"souls-fp-v2");
     hasher.update(x25519);
     hasher.update(mlkem);
     hasher.update(ed25519);
-    to_hex(&hasher.finalize()[..16])
+    let out = hasher.finalize();
+    to_hex(&out.as_bytes()[..16])
 }
 
 pub fn fingerprint_bundle(bundle: &PublicBundle) -> String {

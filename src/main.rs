@@ -1,16 +1,26 @@
 use crate::views::App;
 
+// Backend (logika, crypto, sieć, storage)
+#[path = "backend/actions.rs"]
+mod actions;
+#[path = "backend/state.rs"]
+mod state;
+#[path = "backend/network.rs"]
+mod network;
+#[path = "backend/crypto/mod.rs"]
+mod crypto;
+#[path = "backend/platforms/mod.rs"]
+mod platforms;
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
+#[path = "backend/storage/mod.rs"]
 mod storage;
 #[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
 mod storage { pub mod fjall_store {} } // placeholder; not used
-mod crypto;
-mod actions;
-mod platforms;
-mod network;
-mod state;
 
+// Frontend (UI)
+#[path = "frontend/components/mod.rs"]
 mod components;
+#[path = "frontend/views/mod.rs"]
 mod views;
 
 #[cfg(target_os = "linux")]
