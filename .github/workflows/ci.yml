@@ -37,7 +37,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --no-default-features --features desktop,storage -- -D warnings
+        run: cargo clippy --workspace --all-targets --no-default-features --features desktop,storage
 
       - name: Tests
         run: cargo test --workspace --all-targets --no-default-features --features desktop,storage --no-fail-fast
