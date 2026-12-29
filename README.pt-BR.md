@@ -84,7 +84,7 @@ O Souls usa um modelo local-first: identidades e dados de conversa ficam no seu 
 4. As mensagens são criptografadas localmente e enviadas pela mixnet da Nym.
 5. O destinatário descriptografa localmente; o estado fica no dispositivo.
 
-## Roadmap
+## Roteiro
 
 - Fluxos completos de grupos MLS e UX de grupos
 - Mais adaptadores de transporte (Matrix, Reticulum e outros)
