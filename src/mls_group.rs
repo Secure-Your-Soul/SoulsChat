@@ -33,16 +33,11 @@ impl MlsIdentity {
     }
 }
 
-pub fn create_group(provider: &OpenMlsRustCrypto, me: &MlsIdentity, group_id: &[u8]) -> Result<MlsGroup, String> {
+fn build_group(provider: &OpenMlsRustCrypto, me: &MlsIdentity, _group_id: &[u8]) -> Result<MlsGroup, String> {
     MlsGroup::builder()
         .ciphersuite(me.ciphersuite)
         .build(provider, &me.signer, me.credential_with_key.clone())
         .map_err(|e| format!("{e:?}"))
-        .and_then(|mut g| {
-            // OpenMLS 0.10 builder may not take group_id directly; keep default/new id for now.
-            let _ = group_id;
-            Ok(g)
-        })
 }
 
 pub fn add_member_from_key_package(
@@ -95,4 +90,72 @@ pub fn decrypt_group_message(provider: &OpenMlsRustCrypto, group: &mut MlsGroup,
         ProcessedMessageContent::ApplicationMessage(app) => Ok(Some(app.into_bytes())),
         _ => Ok(None),
     }
+}
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+pub struct GroupRuntime {
+    pub provider: OpenMlsRustCrypto,
+    pub identity: MlsIdentity,
+    pub groups: HashMap<String, MlsGroup>, // group_id hex
+}
+
+fn groups() -> &'static Mutex<Option<GroupRuntime>> {
+    static G: OnceLock<Mutex<Option<GroupRuntime>>> = OnceLock::new();
+    G.get_or_init(|| Mutex::new(None))
+}
+
+fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
+
+pub fn init_mls(identity_bytes: &[u8]) {
+    let mut g = groups().lock().unwrap();
+    if g.is_none() {
+        *g = Some(GroupRuntime { provider: OpenMlsRustCrypto::default(), identity: MlsIdentity::new(identity_bytes), groups: HashMap::new() });
+    }
+}
+
+pub fn my_key_package() -> Result<Vec<u8>, String> {
+    let mut g = groups().lock().unwrap();
+    let rt = g.as_mut().ok_or("MLS not initialized")?;
+    rt.identity.key_package_bytes(&rt.provider)
+}
+
+pub fn create_group(group_name: &str) -> Result<String, String> {
+    let mut g = groups().lock().unwrap();
+    let rt = g.as_mut().ok_or("MLS not initialized")?;
+    let group = build_group(&rt.provider, &rt.identity, group_name.as_bytes())?;
+    let id = hex(group.group_id().as_slice());
+    rt.groups.insert(id.clone(), group);
+    Ok(id)
+}
+
+pub fn add_member(group_id_hex: &str, key_package_bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let mut g = groups().lock().unwrap();
+    let rt = g.as_mut().ok_or("MLS not initialized")?;
+    let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;
+    add_member_from_key_package(&rt.provider, group, &rt.identity.signer, key_package_bytes)
+}
+
+pub fn join_group(welcome_bytes: &[u8]) -> Result<String, String> {
+    let mut g = groups().lock().unwrap();
+    let rt = g.as_mut().ok_or("MLS not initialized")?;
+    let group = join_from_welcome(&rt.provider, welcome_bytes)?;
+    let id = hex(group.group_id().as_slice());
+    rt.groups.insert(id.clone(), group);
+    Ok(id)
+}
+
+pub fn send_group(group_id_hex: &str, plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let mut g = groups().lock().unwrap();
+    let rt = g.as_mut().ok_or("MLS not initialized")?;
+    let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;
+    encrypt_group_message(&rt.provider, group, &rt.identity.signer, plaintext)
+}
+
+pub fn receive_group(group_id_hex: &str, msg_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
+    let mut g = groups().lock().unwrap();
+    let rt = g.as_mut().ok_or("MLS not initialized")?;
+    let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;
+    decrypt_group_message(&rt.provider, group, msg_bytes)
 }
