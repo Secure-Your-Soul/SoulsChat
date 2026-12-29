@@ -59,8 +59,6 @@ pub mod matrix;
 pub mod reticulum;
 
 pub use nym::NymAdapter;
-pub use matrix::MatrixAdapter;
-pub use reticulum::ReticulumAdapter;
 
 /// Pomocniczy router: można zarejestrować wiele adapterów.
 #[derive(Default)]
