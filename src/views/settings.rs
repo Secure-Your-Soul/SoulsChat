@@ -12,6 +12,7 @@ pub fn Settings() -> Element {
     let mut key_status = use_signal(String::new);
     let mut group_id = use_signal(String::new);
     let mut group_input_hex = use_signal(String::new);
+    let mut member_nym = use_signal(String::new);
 
     let copy_my_bundle = move |_| {
         if let Some(bytes) = export_my_bundle_bytes() {
@@ -82,28 +83,37 @@ pub fn Settings() -> Element {
             div { style: "margin-top:12px; display:flex; flex-direction:column; gap:8px; width:100%;",
                 h3 { "Grupy (MLS)" }
                 button { r#type: "button", onclick: move |_| {
-                    match crate::crypto::mls::my_key_package().map(|b| e2ee::to_hex(&b)) {
+                    match crate::actions::mls_my_key_package_hex() {
                         Ok(hex) => { let js = format!("navigator.clipboard.writeText({hex:?}).catch(() => {{}});"); spawn(async move { let _ = document::eval(&js); }); key_status.set("Skopiowano MLS KeyPackage (hex)".into()); }
                         Err(e) => key_status.set(format!("Błąd KeyPackage: {e}")),
                     }
                 }, "Kopiuj mój MLS KeyPackage" }
                 input { r#type: "text", placeholder: "Group ID (hex)", value: "{group_id}", oninput: move |e| group_id.set(e.value()) }
-                textarea { placeholder: "MLS KeyPackage/Welcze (hex)", value: "{group_input_hex}", oninput: move |e| group_input_hex.set(e.value()) }
+                input { r#type: "text", placeholder: "Nym adres członka (do auto-invite)", value: "{member_nym}", oninput: move |e| member_nym.set(e.value()) }
+                textarea { placeholder: "MLS KeyPackage/Welcome (hex)", value: "{group_input_hex}", oninput: move |e| group_input_hex.set(e.value()) }
                 button { r#type: "button", onclick: move |_| {
-                    match crate::crypto::mls::create_group("souls-group") {
+                    match crate::actions::mls_create_group("souls-group") {
                         Ok(id) => { group_id.set(id.clone()); key_status.set(format!("Utworzono grupę MLS: {id}")); }
                         Err(e) => key_status.set(format!("Błąd tworzenia grupy: {e}")),
                     }
                 }, "Utwórz grupę MLS" }
                 button { r#type: "button", onclick: move |_| {
                     let gid = group_id().trim().to_string();
-                    match e2ee::from_hex(group_input_hex().trim()).and_then(|bytes| crate::crypto::mls::add_member(&gid, &bytes)) {
-                        Ok((commit, welcome)) => key_status.set(format!("Dodano członka. Commit {}B, Welcome {}B (wyślij welcome)", commit.len(), welcome.len())),
-                        Err(e) => key_status.set(format!("Błąd add_member: {e}")),
+                    let recipient = member_nym().trim().to_string();
+                    if recipient.is_empty() {
+                        match e2ee::from_hex(group_input_hex().trim()).and_then(|bytes| crate::crypto::mls::add_member(&gid, &bytes)) {
+                            Ok((commit, welcome)) => key_status.set(format!("Dodano członka. Commit {}B, Welcome {}B (podaj Nym członka dla auto-invite)", commit.len(), welcome.len())),
+                            Err(e) => key_status.set(format!("Błąd add_member: {e}")),
+                        }
+                    } else {
+                        match crate::actions::mls_add_and_invite_nym(&gid, group_input_hex().trim(), &recipient) {
+                            Ok(()) => key_status.set("Dodano członka i wysłano Welcome (auto-invite)".into()),
+                            Err(e) => key_status.set(format!("Błąd auto-invite: {e}")),
+                        }
                     }
-                }, "Dodaj członka (KeyPackage hex)" }
+                }, "Dodaj członka + wyślij Welcome" }
                 button { r#type: "button", onclick: move |_| {
-                    match e2ee::from_hex(group_input_hex().trim()).and_then(|bytes| crate::crypto::mls::join_group(&bytes)) {
+                    match crate::actions::mls_join_group(group_input_hex().trim()) {
                         Ok(id) => { group_id.set(id.clone()); key_status.set(format!("Dołączono do grupy MLS: {id}")); }
                         Err(e) => key_status.set(format!("Błąd join_group: {e}")),
                     }
