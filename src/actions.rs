@@ -69,9 +69,23 @@ pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
     send(&ChatTarget::Group { group_id: group_id.to_string(), recipients }, text)
 }
 
+/// Wyślij do grupy MLS używając zapisanych członków (Nym).
+pub fn mls_send_group_auto(group_id: &str, text: &str) -> bool {
+    let members = mls_group_members(group_id);
+    let recipients: Vec<PeerId> = members.into_iter().map(|a| PeerId { platform: PlatformKind::Nym, address: a }).collect();
+    send_group(group_id, text, recipients)
+}
+
 // MLS / grupy (niezależne od UI)
 pub fn mls_my_key_package_hex() -> Result<String, String> { crate::crypto::mls::my_key_package().map(|b| e2ee::to_hex(&b)) }
-pub fn mls_create_group(name: &str) -> Result<String, String> { crate::crypto::mls::create_group(name) }
+pub fn mls_create_group(name: &str) -> Result<String, String> {
+    let id = crate::crypto::mls::create_group(name)?;
+    crate::state::MLS_GROUP_MEMBERS.write().entry(id.clone()).or_default();
+    Ok(id)
+}
+pub fn mls_group_members(group_id: &str) -> Vec<String> {
+    crate::state::MLS_GROUP_MEMBERS.read().get(group_id).cloned().unwrap_or_default()
+}
 pub fn mls_add_member(group_id: &str, key_package_hex: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
     let bytes = e2ee::from_hex(key_package_hex)?; crate::crypto::mls::add_member(group_id, &bytes)
 }
@@ -80,7 +94,10 @@ pub fn mls_add_member_hex(group_id: &str, key_package_hex: &str) -> Result<(Stri
     Ok((e2ee::to_hex(&commit), e2ee::to_hex(&welcome)))
 }
 pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
-    let bytes = e2ee::from_hex(welcome_hex)?; crate::crypto::mls::join_group(&bytes)
+    let bytes = e2ee::from_hex(welcome_hex)?;
+    let gid = crate::crypto::mls::join_group(&bytes)?;
+    crate::state::MLS_GROUP_MEMBERS.write().entry(gid.clone()).or_default();
+    Ok(gid)
 }
 
 /// Dodaj członka i wyślij mu Welcome przez Nym (auto-flow).
@@ -90,8 +107,19 @@ pub fn mls_add_and_invite_nym(group_id: &str, key_package_hex: &str, recipient_n
     if !network::send_mls_welcome(recipient_nym.to_string(), welcome) {
         return Err("Nie udało się wysłać MLS Welcome".into());
     }
-    // commit można rozesłać do istniejących członków (tu minimalnie: lokalny stan już zaktualizowany)
-    let _ = commit;
+    // rozślij commit do istniejących członków grupy
+    let members = mls_group_members(group_id);
+    for m in members {
+        if m != recipient_nym {
+            let _ = network::send_mls_commit(m, group_id.to_string(), commit.clone());
+        }
+    }
+    // zapisz członka
+    let mut map = crate::state::MLS_GROUP_MEMBERS.write();
+    let entry = map.entry(group_id.to_string()).or_default();
+    if !entry.iter().any(|x| x == recipient_nym) {
+        entry.push(recipient_nym.to_string());
+    }
     Ok(())
 }
 
