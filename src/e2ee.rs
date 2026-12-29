@@ -3,7 +3,7 @@ use bitcode::{Decode, Encode};
 use blake3;
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
-    aead::{Aead, KeyInit, OsRng},
+    aead::{Aead, AeadCore, KeyInit, OsRng},
 };
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use pqcrypto_mlkem::mlkem1024;
@@ -105,9 +105,9 @@ impl Identity {
 
     pub fn to_encrypted_bytes(&self, password: &str) -> Result<Vec<u8>, String> {
         let mut salt = [0u8; 16];
-        let mut nonce = [0u8; 24];
         OsRng.fill_bytes(&mut salt);
-        OsRng.fill_bytes(&mut nonce);
+        let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+        let mut nonce = <[u8; 24]>::from(nonce);
 
         let mut key = [0u8; 32];
         Argon2::default()
@@ -225,8 +225,8 @@ pub fn encrypt_for(
     let key = derive_key(x_ss.as_bytes(), kem_ss.as_bytes());
     let cipher = XChaCha20Poly1305::new((&key).into());
 
-    let mut nonce = [0u8; 24];
-    OsRng.fill_bytes(&mut nonce);
+    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let nonce = <[u8; 24]>::from(nonce);
     let ct = cipher
         .encrypt(XNonce::from_slice(&nonce), plaintext)
         .map_err(|_| "encrypt failed".to_string())?;
@@ -380,6 +380,26 @@ fn e2ee_identity_path() -> PathBuf {
     }
 }
 
+fn local_identity_password() -> String {
+    let key_path = e2ee_identity_path().with_file_name(".localkey");
+    if let Ok(bytes) = std::fs::read(&key_path) {
+        if let Ok(s) = String::from_utf8(bytes) {
+            let s = s.trim().to_string();
+            if !s.is_empty() {
+                return s;
+            }
+        }
+    }
+    let mut buf = [0u8; 32];
+    OsRng.fill_bytes(&mut buf);
+    let pw = to_hex(&buf);
+    if let Some(parent) = key_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(&key_path, &pw);
+    pw
+}
+
 pub fn init_e2ee(password: &str) {
     if E2EE_IDENTITY.read().is_some() {
         return;
@@ -403,6 +423,11 @@ pub fn init_e2ee(password: &str) {
         id
     };
     *E2EE_IDENTITY.write() = Some(identity);
+}
+
+pub fn init_e2ee_default() {
+    let pw = local_identity_password();
+    init_e2ee(&pw);
 }
 
 pub fn export_my_bundle_bytes() -> Option<Vec<u8>> {
