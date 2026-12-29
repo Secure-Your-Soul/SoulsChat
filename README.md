@@ -1,58 +1,59 @@
-# Development
+# Souls
 
-Your new jumpstart project includes basic organization with an organized `assets` folder and a `components` folder.
-If you chose to develop with the router feature, you will also have a `views` folder.
+Souls is a privacy-first messenger in active development, built with Rust and Dioxus 0.7.
 
-```
-project/
-├─ assets/ # Any assets that are used by the app should be placed here
-├─ src/
-│  ├─ main.rs # The entrypoint for the app. It also defines the routes for the app.
-│  ├─ components/
-│  │  ├─ mod.rs # Defines the components module
-│  │  ├─ hero.rs # The Hero component for use in the home page
-│  │  ├─ echo.rs # The echo component uses server functions to communicate with the server
-│  ├─ views/ # The views each route will render in the app.
-│  │  ├─ mod.rs # Defines the module for the views route and re-exports the components for each route
-│  │  ├─ blog.rs # The component that will render at the /blog/:id route
-│  │  ├─ home.rs # The component that will render at the / route
-├─ Cargo.toml # The Cargo.toml file defines the dependencies and feature flags for your project
-```
+> Status: **dev / WIP**. APIs, protocol details, and UI are changing quickly.
 
-### Automatic Tailwind (Dioxus 0.7+)
+## What is in dev now
 
-As of Dioxus 0.7, there no longer is a need to manually install tailwind. Simply `dx serve` and you're good to go!
+- **Dioxus 0.7** app (desktop/mobile/web targets)
+- **Nym mixnet** transport integration
+- **E2EE** experiments: X25519 + ML-KEM hybrid, XChaCha20-Poly1305, BLAKE3 KDF, Ed25519 signatures
+- **1:1 ratchet** session layer (PFS/PCS-oriented, WIP)
+- **OpenMLS** group skeleton (WIP)
+- **Fjall** local encrypted state storage (WIP)
+- **Platform adapter layer** for plugging multiple messengers/transports (Nym now, Matrix/Reticulum slots)
 
-Automatic tailwind is supported by checking for a file called `tailwind.css` in your app's manifest directory (next to Cargo.toml). To customize the file, use the dioxus.toml:
+## Development
 
-```toml
-[application]
-tailwind_input = "my.css"
-tailwind_output = "assets/out.css"
-```
+### Requirements
 
-### Tailwind Manual Install
+- Rust stable
+- Dioxus CLI (`dx`)
 
-To use tailwind plugins or manually customize tailwind, you can can install the Tailwind CLI and use it directly.
-
-1. Install npm: https://docs.npmjs.com/downloading-and-installing-node-js-and-npm
-2. Install the Tailwind CSS CLI: https://tailwindcss.com/docs/installation/tailwind-cli
-3. Run the following command in the root of the project to start the Tailwind CSS compiler:
+### Run (desktop)
 
 ```bash
-npx @tailwindcss/cli -i ./input.css -o ./assets/tailwind.css --watch
+dx serve --platform desktop
 ```
 
-### Serving Your App
-
-Run the following command in the root of your project to start developing with the default platform:
+### Run (web)
 
 ```bash
 dx serve --platform web
 ```
 
-To run for a different platform, use the `--platform platform` flag. E.g.
-```bash
-dx serve --platform desktop
+## Project structure
+
+```text
+src/
+├─ actions.rs          # UI-ready actions
+├─ network.rs          # Messaging flow / wire handling
+├─ state.rs            # App state
+├─ crypto/             # E2EE, ratchet, MLS
+├─ platforms/          # Transport adapters (Nym/Matrix/Reticulum)
+├─ storage/            # Fjall storage
+├─ components/         # UI components
+└─ views/              # App views
 ```
 
+## Security notice
+
+Souls is experimental and has **not** been audited. Do not rely on it for high-risk communication yet.
+
+## License
+
+- Primary: proprietary/commercial license (Secure Souls)
+- Additional: AGPL-3.0-or-later
+
+See [LICENSE.md](./LICENSE.md) and [LICENSE-AGPL.md](./LICENSE-AGPL.md).
