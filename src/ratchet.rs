@@ -2,7 +2,7 @@ use crate::e2ee::{self, Identity, PublicBundle};
 use bitcode::{Decode, Encode};
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
-    aead::{Aead, KeyInit, OsRng},
+    aead::{Aead, AeadCore, KeyInit, OsRng},
 };
 use rand_core::RngCore;
 use std::collections::HashMap;
