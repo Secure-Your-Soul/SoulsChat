@@ -122,9 +122,8 @@ pub fn join_from_welcome(
 ) -> Result<MlsGroup, String> {
     let welcome_in =
         MlsMessageIn::tls_deserialize(&mut &welcome_bytes[..]).map_err(|e| format!("{e:?}"))?;
-    let welcome = match welcome_in.extract() {
-        MlsMessageBodyIn::Welcome(w) => w,
-        _ => return Err("expected welcome".into()),
+    let MlsMessageBodyIn::Welcome(welcome) = welcome_in.extract() else {
+        return Err("expected welcome".into());
     };
     StagedWelcome::new_from_welcome(provider, &MlsGroupJoinConfig::default(), welcome, None)
         .map_err(|e| format!("{e:?}"))?
@@ -190,7 +189,11 @@ fn groups() -> &'static Mutex<HashMap<String, MlsGroup>> {
 
 #[must_use]
 pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    use std::fmt::Write as _;
+    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
@@ -199,12 +202,18 @@ pub fn persist_mls_state_to_db(
     storage_key: &[u8; 32],
 ) -> Result<(), String> {
     let ids = {
-        let gs = groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let gs = groups()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         gs.keys().cloned().collect::<Vec<String>>()
     };
     let values = {
-        let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(rt) = rt.as_ref() else { return Ok(()); };
+        let rt = runtime()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(rt) = rt.as_ref() else {
+            return Ok(());
+        };
         rt.provider
             .storage
             .values
@@ -248,7 +257,8 @@ pub fn load_mls_state_from_db(
         .read::<Vec<u8>>(b"mls_group_members")
         .map_err(|e| e.to_string())?
         && let Ok(plain2) = crate::crypto::e2ee::open_local(storage_key, &sealed2)
-        && let Ok(members) = bitcode::decode::<std::collections::HashMap<String, Vec<String>>>(&plain2)
+        && let Ok(members) =
+            bitcode::decode::<std::collections::HashMap<String, Vec<String>>>(&plain2)
     {
         *crate::state::MLS_GROUP_MEMBERS.write() = members;
     }
@@ -259,19 +269,24 @@ pub fn load_mls_state_from_db(
         && let Ok(plain3) = crate::crypto::e2ee::open_local(storage_key, &sealed3)
         && let Ok(values) = bitcode::decode::<std::collections::HashMap<Vec<u8>, Vec<u8>>>(&plain3)
     {
-        let rt_guard = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rt_guard = runtime()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(rt) = rt_guard.as_ref() {
             *rt.provider
                 .storage
                 .values
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = values;
-            let mut gs = groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut gs = groups()
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             for id in &ids {
                 if gs.contains_key(id) {
                     continue;
                 }
-                let gid = openmls::group::GroupId::from_slice(&hex_to_bytes(id).unwrap_or_default());
+                let gid =
+                    openmls::group::GroupId::from_slice(&hex_to_bytes(id).unwrap_or_default());
                 if let Ok(Some(grp)) = MlsGroup::load(rt.provider.storage(), &gid) {
                     gs.insert(id.clone(), grp);
                 }
@@ -294,7 +309,9 @@ fn hex_to_bytes(s: &str) -> Option<Vec<u8>> {
 /// # Errors
 /// Returns an error if MLS identity initialization fails.
 pub fn init_mls(identity_bytes: &[u8]) -> Result<(), String> {
-    let mut rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut rt = runtime()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if rt.is_none() {
         *rt = Some(MlsRuntime {
             provider: SoulsMlsProvider::default(),
@@ -307,7 +324,9 @@ pub fn init_mls(identity_bytes: &[u8]) -> Result<(), String> {
 /// # Errors
 /// Returns an error if the operation fails.
 pub fn my_key_package() -> Result<Vec<u8>, String> {
-    let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt = runtime()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let rt = rt.as_ref().ok_or("MLS not initialized")?;
     rt.identity.key_package_bytes(&rt.provider)
 }
@@ -315,12 +334,17 @@ pub fn my_key_package() -> Result<Vec<u8>, String> {
 /// # Errors
 /// Returns an error if the operation fails.
 pub fn create_group(group_name: &str) -> Result<String, String> {
-    let rt_guard = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt_guard = runtime()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let rt = rt_guard.as_ref().ok_or("MLS not initialized")?;
     let group = build_group(&rt.provider, &rt.identity, group_name.as_bytes())?;
     let id = hex(group.group_id().as_slice());
     drop(rt_guard);
-    groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.clone(), group);
+    groups()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(id.clone(), group);
     Ok(id)
 }
 
@@ -330,9 +354,13 @@ pub fn add_member(
     group_id_hex: &str,
     key_package_bytes: &[u8],
 ) -> Result<(Vec<u8>, Vec<u8>), String> {
-    let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt = runtime()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let rt = rt.as_ref().ok_or("MLS not initialized")?;
-    let mut gs = groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut gs = groups()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let group = gs.get_mut(group_id_hex).ok_or("group not found")?;
     add_member_from_key_package(&rt.provider, group, &rt.identity.signer, key_package_bytes)
 }
@@ -340,21 +368,30 @@ pub fn add_member(
 /// # Errors
 /// Returns an error if the operation fails.
 pub fn join_group(welcome_bytes: &[u8]) -> Result<String, String> {
-    let rt_guard = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt_guard = runtime()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let rt = rt_guard.as_ref().ok_or("MLS not initialized")?;
     let group = join_from_welcome(&rt.provider, welcome_bytes)?;
     let id = hex(group.group_id().as_slice());
     drop(rt_guard);
-    groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.clone(), group);
+    groups()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(id.clone(), group);
     Ok(id)
 }
 
 /// # Errors
 /// Returns an error if the operation fails.
 pub fn send_group(group_id_hex: &str, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt = runtime()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let rt = rt.as_ref().ok_or("MLS not initialized")?;
-    let mut gs = groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut gs = groups()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let group = gs.get_mut(group_id_hex).ok_or("group not found")?;
     encrypt_group_message(&rt.provider, group, &rt.identity.signer, plaintext)
 }
@@ -362,9 +399,13 @@ pub fn send_group(group_id_hex: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
 /// # Errors
 /// Returns an error if the operation fails.
 pub fn receive_group(group_id_hex: &str, msg_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
-    let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt = runtime()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let rt = rt.as_ref().ok_or("MLS not initialized")?;
-    let mut gs = groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut gs = groups()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let group = gs.get_mut(group_id_hex).ok_or("group not found")?;
     decrypt_group_message(&rt.provider, group, msg_bytes)
 }
