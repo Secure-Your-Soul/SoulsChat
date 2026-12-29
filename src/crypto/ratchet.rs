@@ -52,8 +52,10 @@ pub struct SessionState {
     // bootstrap do dołączenia przy pierwszej wysyłce
     pub pending_bootstrap_kem_ct: Option<Vec<u8>>,
     pub pending_bootstrap_eph_x25519: Option<[u8; 32]>,
-    // klucz szyfrowania nagłówków (ukrywa metadane nagłówka przed osobami spoza sesji)
-    pub header_key: [u8; 32],
+    // klucze szyfrowania nagłówków (aktualny i następny dla DH ratchet)
+    pub recv_header_key: [u8; 32],
+    pub send_header_key: [u8; 32],
+    pub next_header_key: [u8; 32],
 }
 
 fn kdf_root(root_key: &[u8; 32], dh_out: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
@@ -148,7 +150,8 @@ pub fn init_session_as_sender(me: &Identity, peer_nym: String, peer: &PublicBund
     ikm[..32].copy_from_slice(&x_ss);
     ikm[32..].copy_from_slice(&kem_ss);
     let root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
-    let header_key = blake3::derive_key("souls-ratchet-header-v1", &root0);
+    let hk0 = blake3::derive_key("souls-ratchet-hk0-v1", &root0);
+    let hk1 = blake3::derive_key("souls-ratchet-hk1-v1", &root0);
     ikm.zeroize();
 
     let (sr_priv, sr_pub) = rand_x25519();
@@ -173,7 +176,9 @@ pub fn init_session_as_sender(me: &Identity, peer_nym: String, peer: &PublicBund
         skipped: HashMap::new(),
         pending_bootstrap_kem_ct: Some(kem_ct),
         pending_bootstrap_eph_x25519: Some(eph_pub),
-        header_key,
+        recv_header_key: hk0,
+        send_header_key: hk0,
+        next_header_key: hk1,
     })
 }
 
@@ -186,10 +191,11 @@ pub fn init_session_as_receiver(me: &Identity, sender_nym: String, sender_bundle
     ikm[..32].copy_from_slice(&x_ss);
     ikm[32..].copy_from_slice(&kem_ss);
     let root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
-    let header_key = blake3::derive_key("souls-ratchet-header-v1", &root0);
+    let hk0 = blake3::derive_key("souls-ratchet-hk0-v1", &root0);
+    let hk1 = blake3::derive_key("souls-ratchet-hk1-v1", &root0);
     ikm.zeroize();
 
-    let header = decrypt_header(&header_key, header_nonce, header_ct)?;
+    let header = decrypt_header(&hk0, header_nonce, header_ct).or_else(|_| decrypt_header(&hk1, header_nonce, header_ct))?;
     let sender_ratchet_pub = header.dh_pub;
 
     // receiver: ma nasz identity x25519 jako startowy "ratchet" klucz (parowany z tym co sender użył)
@@ -221,7 +227,9 @@ pub fn init_session_as_receiver(me: &Identity, sender_nym: String, sender_bundle
         skipped: HashMap::new(),
         pending_bootstrap_kem_ct: None,
         pending_bootstrap_eph_x25519: None,
-        header_key,
+        recv_header_key: hk0,
+        send_header_key: hk0,
+        next_header_key: hk1,
     }, header))
 }
 
@@ -233,7 +241,7 @@ pub fn encrypt_message(me: &Identity, my_nym: &str, st: &mut SessionState, plain
     let header = RatchetHeader { dh_pub: st.send_ratchet_pub, pn: st.pn, n: st.ns };
     st.ns += 1;
 
-    let (header_nonce, header_ct) = encrypt_header(&st.header_key, &header)?;
+    let (header_nonce, header_ct) = encrypt_header(&st.send_header_key, &header)?;
     let mut env = RatchetEnvelope {
         ver: 4,
         bootstrap_kem_ct: st.pending_bootstrap_kem_ct.take(),
@@ -300,6 +308,12 @@ fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) -> Result<(), Strin
     Ok(())
 }
 
+fn rotate_header_keys(st: &mut SessionState) {
+    st.recv_header_key = st.next_header_key;
+    st.send_header_key = blake3::derive_key("souls-ratchet-hk-send-v1", &st.root_key);
+    st.next_header_key = blake3::derive_key("souls-ratchet-hk-next-v1", &st.root_key);
+}
+
 pub fn decrypt_message(_me: &Identity, st: &mut SessionState, payload: &[u8]) -> Result<(String, Vec<u8>), String> {
     let env: RatchetEnvelope = bitcode::decode(payload).map_err(|e| e.to_string())?;
     if env.ver != 4 { return Err("unsupported ratchet envelope version".into()); }
@@ -307,7 +321,10 @@ pub fn decrypt_message(_me: &Identity, st: &mut SessionState, payload: &[u8]) ->
         return Err("sender key does not match session peer (identity changed)".into());
     }
 
-    let header = decrypt_header(&st.header_key, &env.header_nonce, &env.header_ct)?;
+    let (header, used_next_hk) = match decrypt_header(&st.recv_header_key, &env.header_nonce, &env.header_ct) {
+        Ok(h) => (h, false),
+        Err(_) => (decrypt_header(&st.next_header_key, &env.header_nonce, &env.header_ct)?, true),
+    };
     e2ee::verify_ed25519(&env.sender_ed25519, &signed_msg(&env, &header), &env.sig)?;
 
     if let Some(mk) = st.skipped.remove(&(header.dh_pub, header.n)) {
@@ -321,6 +338,7 @@ pub fn decrypt_message(_me: &Identity, st: &mut SessionState, payload: &[u8]) ->
             skip_message_keys(st, header.pn)?;
         }
         dh_ratchet(st, &header)?;
+        if used_next_hk { rotate_header_keys(st); }
     }
 
     skip_message_keys(st, header.n)?;
