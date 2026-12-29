@@ -27,7 +27,7 @@ pub fn AddContact() -> Element {
 
         if *is_open.read() {
             AddContactModal {
-                on_close: move |_| is_open.set(false),
+                on_close: move |()| is_open.set(false),
                 on_submit: move |contact_name: String| {
                     // Tutaj obsłuż dodanie kontaktu (np. wyślij event/callback wyżej)
                     println!("Dodano kontakt: {contact_name}");

@@ -6,19 +6,20 @@ use std::collections::HashMap;
 #[derive(Clone, Copy)]
 pub struct ActiveChatSignal(pub Signal<Option<String>>);
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct NavSnapshot {
     pub tab: &'static str,
     pub active_chat: Option<String>,
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct NavHistory {
     pub entries: Vec<NavSnapshot>,
     pub pos: usize,
 }
 
 impl NavHistory {
+    #[must_use]
     pub fn new(initial: NavSnapshot) -> Self {
         Self {
             entries: vec![initial],
@@ -26,6 +27,7 @@ impl NavHistory {
         }
     }
 
+    #[must_use]
     pub fn current(&self) -> &NavSnapshot {
         &self.entries[self.pos]
     }
@@ -41,7 +43,7 @@ impl NavHistory {
         self.pos = self.entries.len() - 1;
     }
 
-    pub fn go_back(&mut self) -> bool {
+    pub const fn go_back(&mut self) -> bool {
         if self.pos > 0 {
             self.pos -= 1;
             true
@@ -50,7 +52,7 @@ impl NavHistory {
         }
     }
 
-    pub fn go_forward(&mut self) -> bool {
+    pub const fn go_forward(&mut self) -> bool {
         if self.pos + 1 < self.entries.len() {
             self.pos += 1;
             true
@@ -82,7 +84,7 @@ fn Chat_bar(
     avatar_url: String,
     on_open: EventHandler<String>,
 ) -> Element {
-    let chat_id = id.clone();
+    let chat_id = id;
 
     rsx! {
         div {
@@ -128,7 +130,7 @@ pub fn Chats() -> Element {
         });
     };
 
-    let go_back_step = Callback::new(move |_| {
+    let go_back_step = Callback::new(move |()| {
         if nav_history.write().go_back() {
             let snap = nav_history().current().clone();
             active_chat.set(snap.active_chat);
@@ -141,7 +143,7 @@ pub fn Chats() -> Element {
         }
     });
 
-    let go_forward_step = Callback::new(move |_| {
+    let go_forward_step = Callback::new(move |()| {
         if nav_history.write().go_forward() {
             let snap = nav_history().current().clone();
             active_chat.set(snap.active_chat);
@@ -222,8 +224,7 @@ pub fn Chats() -> Element {
     if let Some(chat) = selected_chat.cloned() {
         let should_update = last_chat()
             .as_ref()
-            .map(|prev| prev.id != chat.id)
-            .unwrap_or(true);
+            .is_none_or(|prev| prev.id != chat.id);
         if should_update {
             last_chat.set(Some(chat));
         }
@@ -232,20 +233,16 @@ pub fn Chats() -> Element {
     let displayed_chat = last_chat();
     let win_id = displayed_chat
         .as_ref()
-        .map(|c| c.id.to_string())
-        .unwrap_or_default();
+        .map_or_default(|c| c.id.to_string());
     let win_name = displayed_chat
         .as_ref()
-        .map(|c| c.name.to_string())
-        .unwrap_or_default();
+        .map_or_default(|c| c.name.to_string());
     let win_addr = displayed_chat
         .as_ref()
-        .map(|c| c.nym_address.to_string())
-        .unwrap_or_default();
+        .map_or_default(|c| c.nym_address.to_string());
     let win_avatar_url = displayed_chat
         .as_ref()
-        .map(|c| c.avatar_url.to_string())
-        .unwrap_or_default();
+        .map_or_default(|c| c.avatar_url.to_string());
 
     rsx! {
         div {
@@ -274,7 +271,7 @@ pub fn Chats() -> Element {
                 initial_address: win_addr,
                 is_hidden: !has_selected_chat,
                 drafts: drafts,
-                on_back: move |_| go_back_step.call(()),
+                on_back: move |()| go_back_step.call(()),
             }
         }
     }

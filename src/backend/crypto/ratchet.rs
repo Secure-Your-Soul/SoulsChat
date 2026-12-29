@@ -65,9 +65,11 @@ fn kdf_root(root_key: &[u8; 32], dh_out: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
     let mut ikm = [0u8; 64];
     ikm[..32].copy_from_slice(root_key);
     ikm[32..].copy_from_slice(dh_out);
-    let out = blake3::derive_key("souls-ratchet-root-v1", &ikm);
+    let mut out = blake3::derive_key("souls-ratchet-root-v1", &ikm);
+    ikm.zeroize();
     let rk = blake3::derive_key("souls-ratchet-root-rk", &out);
     let ck = blake3::derive_key("souls-ratchet-root-ck", &out);
+    out.zeroize();
     (rk, ck)
 }
 
@@ -169,20 +171,25 @@ pub fn init_session_as_sender(
 ) -> Result<SessionState, String> {
     e2ee::verify_public_bundle(peer)?;
 
-    let (eph_priv, eph_pub) = rand_x25519();
-    let x_ss = dh(&eph_priv, &peer.x25519);
-    let (kem_ss, kem_ct) = e2ee::kem_encapsulate(&peer.mlkem)?;
+    let (mut eph_priv, eph_pub) = rand_x25519();
+    let mut x_ss = dh(&eph_priv, &peer.x25519);
+    eph_priv.zeroize();
+    let (mut kem_ss, kem_ct) = e2ee::kem_encapsulate(&peer.mlkem)?;
     let mut ikm = [0u8; 64];
     ikm[..32].copy_from_slice(&x_ss);
     ikm[32..].copy_from_slice(&kem_ss);
-    let root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
+    x_ss.zeroize();
+    kem_ss.zeroize();
+    let mut root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
     let hk0 = blake3::derive_key("souls-ratchet-hk0-v1", &root0);
     let hk1 = blake3::derive_key("souls-ratchet-hk1-v1", &root0);
     ikm.zeroize();
 
     let (sr_priv, sr_pub) = rand_x25519();
-    let dh_out = dh(&sr_priv, &peer.x25519);
+    let mut dh_out = dh(&sr_priv, &peer.x25519);
     let (root_key, send_chain_key) = kdf_root(&root0, &dh_out);
+    dh_out.zeroize();
+    root0.zeroize();
 
     Ok(SessionState {
         peer_nym,
@@ -218,13 +225,16 @@ pub fn init_session_as_receiver(
     header_ct: &[u8],
 ) -> Result<(SessionState, RatchetHeader), String> {
     e2ee::verify_public_bundle(sender_bundle)?;
-    let my_x_priv = me.x25519_secret_bytes();
-    let x_ss = dh(&my_x_priv, bootstrap_eph_x25519);
-    let kem_ss = e2ee::kem_decapsulate(me, bootstrap_kem_ct)?;
+    let mut my_x_priv = me.x25519_secret_bytes();
+    let mut x_ss = dh(&my_x_priv, bootstrap_eph_x25519);
+    my_x_priv.zeroize();
+    let mut kem_ss = e2ee::kem_decapsulate(me, bootstrap_kem_ct)?;
     let mut ikm = [0u8; 64];
     ikm[..32].copy_from_slice(&x_ss);
     ikm[32..].copy_from_slice(&kem_ss);
-    let root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
+    x_ss.zeroize();
+    kem_ss.zeroize();
+    let mut root0 = blake3::derive_key("souls-bootstrap-root-v1", &ikm);
     let hk0 = blake3::derive_key("souls-ratchet-hk0-v1", &root0);
     let hk1 = blake3::derive_key("souls-ratchet-hk1-v1", &root0);
     ikm.zeroize();
@@ -234,15 +244,19 @@ pub fn init_session_as_receiver(
     let sender_ratchet_pub = header.dh_pub;
 
     // receiver: ma nasz identity x25519 jako startowy "ratchet" klucz (parowany z tym co sender użył)
-    let my_ratchet_priv = me.x25519_secret_bytes();
+    let mut my_ratchet_priv = me.x25519_secret_bytes();
     let _my_ratchet_pub = me.x25519_public_bytes();
-    let dh_out = dh(&my_ratchet_priv, &sender_ratchet_pub);
+    let mut dh_out = dh(&my_ratchet_priv, &sender_ratchet_pub);
+    my_ratchet_priv.zeroize();
     let (root_key, recv_chain_key) = kdf_root(&root0, &dh_out);
+    dh_out.zeroize();
+    root0.zeroize();
 
     // przygotuj klucz wysyłania na następną turę
     let (new_priv, new_pub) = rand_x25519();
-    let dh_out2 = dh(&new_priv, &sender_ratchet_pub);
+    let mut dh_out2 = dh(&new_priv, &sender_ratchet_pub);
     let (root_key2, send_chain_key) = kdf_root(&root_key, &dh_out2);
+    dh_out2.zeroize();
 
     Ok((
         SessionState {
@@ -328,11 +342,10 @@ fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
         let (ck2, mk) = kdf_chain(&ck);
         ck = ck2;
         if let Some(dh_pub) = st.recv_ratchet_pub {
-            if st.skipped.len() >= MAX_SKIPPED_KEYS {
-                if let Some(k) = st.skipped.keys().next().cloned() {
+            if st.skipped.len() >= MAX_SKIPPED_KEYS
+                && let Some(k) = st.skipped.keys().next().copied() {
                     st.skipped.remove(&k);
                 }
-            }
             st.skipped.insert((dh_pub, st.nr), mk);
         }
         st.nr += 1;
@@ -347,8 +360,9 @@ fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) -> Result<(), Strin
     st.nr = 0;
     st.recv_ratchet_pub = Some(header.dh_pub);
 
-    let dh_out = dh(&st.send_ratchet_priv, &header.dh_pub);
+    let mut dh_out = dh(&st.send_ratchet_priv, &header.dh_pub);
     let (rk, recv_ck) = kdf_root(&st.root_key, &dh_out);
+    dh_out.zeroize();
     st.root_key = rk;
     st.recv_chain_key = Some(recv_ck);
 
@@ -356,8 +370,9 @@ fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) -> Result<(), Strin
     st.send_ratchet_priv = new_priv;
     st.send_ratchet_pub = new_pub;
 
-    let dh_out2 = dh(&st.send_ratchet_priv, &header.dh_pub);
+    let mut dh_out2 = dh(&st.send_ratchet_priv, &header.dh_pub);
     let (rk2, send_ck) = kdf_root(&st.root_key, &dh_out2);
+    dh_out2.zeroize();
     st.root_key = rk2;
     st.send_chain_key = Some(send_ck);
     Ok(())
@@ -392,10 +407,11 @@ pub fn decrypt_message(
         };
     e2ee::verify_ed25519(&env.sender_ed25519, &signed_msg(&env, &header), &env.sig)?;
 
-    if let Some(mk) = st.skipped.remove(&(header.dh_pub, header.n)) {
+    if let Some(mut mk) = st.skipped.remove(&(header.dh_pub, header.n)) {
         let ad = header_ad(&env.sender_nym, &env.sender_ed25519, &header);
         let pt = aead_decrypt(&mk, &env.nonce, &env.ct, &ad)?;
-        return Ok((env.sender_nym.clone(), pt));
+        mk.zeroize();
+        return Ok((env.sender_nym, pt));
     }
 
     if Some(header.dh_pub) != st.recv_ratchet_pub {
@@ -410,15 +426,34 @@ pub fn decrypt_message(
 
     skip_message_keys(st, header.n)?;
     let ck = st.recv_chain_key.ok_or("missing recv chain")?;
-    let (ck2, mk) = kdf_chain(&ck);
+    let (ck2, mut mk) = kdf_chain(&ck);
     st.recv_chain_key = Some(ck2);
     st.nr += 1;
 
     let ad = header_ad(&env.sender_nym, &env.sender_ed25519, &header);
     let pt = aead_decrypt(&mk, &env.nonce, &env.ct, &ad)?;
+    mk.zeroize();
     Ok((env.sender_nym, pt))
 }
 
+#[must_use]
 pub fn session_fingerprint(st: &SessionState) -> String {
     e2ee::fingerprint_from_parts(&st.peer_x25519_identity, &st.peer_mlkem, &st.peer_ed25519)
+}
+
+impl Drop for SessionState {
+    fn drop(&mut self) {
+        self.root_key.zeroize();
+        if let Some(mut k) = self.send_chain_key.take() { k.zeroize(); }
+        if let Some(mut k) = self.recv_chain_key.take() { k.zeroize(); }
+        self.send_ratchet_priv.zeroize();
+        self.send_ratchet_pub.zeroize();
+        if let Some(mut k) = self.recv_ratchet_pub.take() { k.zeroize(); }
+        for (mut k, mut v) in self.skipped.drain() { k.0.zeroize(); v.zeroize(); }
+        if let Some(mut v) = self.pending_bootstrap_kem_ct.take() { v.zeroize(); }
+        if let Some(mut v) = self.pending_bootstrap_eph_x25519.take() { v.zeroize(); }
+        self.recv_header_key.zeroize();
+        self.send_header_key.zeroize();
+        self.next_header_key.zeroize();
+    }
 }

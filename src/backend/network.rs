@@ -203,7 +203,7 @@ pub fn start_mixnet() {
                         // 1) spróbuj istniejących sesji ratcheta
                         let mut sessions = SESSIONS.read().clone();
                         let mut handled = false;
-                        for (peer_addr, st) in sessions.iter_mut() {
+                        for (peer_addr, st) in &mut sessions {
                             if let Ok((sender_nym, bytes)) =
                                 ratchet::decrypt_message(id, st, &payload)
                             {
@@ -212,7 +212,7 @@ pub fn start_mixnet() {
                                 } else {
                                     sender_nym
                                 };
-                                decrypted_bytes = Some((cid.clone(), bytes));
+                                decrypted_bytes = Some((cid, bytes));
                                 SESSIONS.write().insert(peer_addr.clone(), st.clone());
                                 persist_sessions_best_effort();
                                 handled = true;
@@ -221,10 +221,10 @@ pub fn start_mixnet() {
                         }
 
                         // 2) jeśli brak sesji, spróbuj zainicjalizować z bootstrapu (wymaga znanego bundle peera)
-                        if !handled {
-                            if let Ok(env) = bitcode::decode::<ratchet::RatchetEnvelope>(&payload) {
-                                if env.ver == 4 {
-                                    if let (Some(kem_ct), Some(eph)) = (
+                        if !handled
+                            && let Ok(env) = bitcode::decode::<ratchet::RatchetEnvelope>(&payload)
+                                && env.ver == 4
+                                    && let (Some(kem_ct), Some(eph)) = (
                                         env.bootstrap_kem_ct.as_ref(),
                                         env.bootstrap_eph_x25519.as_ref(),
                                     ) {
@@ -267,7 +267,7 @@ pub fn start_mixnet() {
                                                             decrypted_bytes = Some((cid, bytes));
                                                             SESSIONS
                                                                 .write()
-                                                                .insert(peer_addr.clone(), st);
+                                                                .insert(peer_addr, st);
                                                             persist_sessions_best_effort();
                                                             handled = true;
                                                         }
@@ -284,14 +284,11 @@ pub fn start_mixnet() {
                                             handled = true;
                                         }
                                     }
-                                }
-                            }
-                        }
 
                         // 3) fallback: stary format Envelope v2
                         if !handled {
                             let peers = PEER_BUNDLES.read().clone();
-                            for (peer_addr, _) in peers.iter() {
+                            for peer_addr in peers.keys() {
                                 if let Ok(bytes) = e2ee::decrypt_with(id, &payload) {
                                     decrypted_bytes = Some((peer_addr.clone(), bytes));
                                     break;
@@ -300,13 +297,13 @@ pub fn start_mixnet() {
                         }
 
                         if let Some((cid, bytes)) = decrypted_bytes {
-                            chat_id = cid.clone();
+                            chat_id = cid;
                             if let Ok(wire) = bitcode::decode::<WireMessage>(&bytes) {
                                 match wire.kind {
                                     WireKind::Ack(ack_id) => {
                                         pending()
                                             .lock()
-                                            .unwrap_or_else(|e| e.into_inner())
+                                            .unwrap_or_else(std::sync::PoisonError::into_inner)
                                             .remove(&ack_id);
                                         should_push = false;
                                     }
@@ -355,7 +352,7 @@ pub fn start_mixnet() {
                                                         format!("[Dołączono do grupy MLS: {gid}]");
                                                     crate::state::MLS_GROUP_MEMBERS
                                                         .write()
-                                                        .entry(gid.clone())
+                                                        .entry(gid)
                                                         .or_default();
                                                     persist_mls_best_effort();
                                                     send_ack(&chat_id, wire.id);
@@ -446,6 +443,7 @@ fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, Strin
     Ok(payload)
 }
 
+#[must_use]
 pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
     let wire = WireMessage {
         id: rand_id(),
@@ -460,7 +458,7 @@ pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
             return false;
         }
     };
-    pending().lock().unwrap_or_else(|e| e.into_inner()).insert(
+    pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
         wire.id,
         PendingMsg {
             to: recipient.clone(),
@@ -472,6 +470,7 @@ pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
     send_raw(&recipient, payload)
 }
 
+#[must_use]
 pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> bool {
     let wire = WireMessage {
         id: rand_id(),
@@ -486,7 +485,7 @@ pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> 
             return false;
         }
     };
-    pending().lock().unwrap_or_else(|e| e.into_inner()).insert(
+    pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
         wire.id,
         PendingMsg {
             to: recipient.clone(),
@@ -525,7 +524,7 @@ pub fn send_group_mixnet_message(
         let plain = bitcode::encode(&wire);
         match encrypt_payload_for_peer(&to, &plain) {
             Ok(payload) => {
-                pending().lock().unwrap_or_else(|e| e.into_inner()).insert(
+                pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
                     wire.id,
                     PendingMsg {
                         to: to.clone(),
@@ -562,7 +561,7 @@ pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bo
         }
     };
 
-    pending().lock().unwrap_or_else(|e| e.into_inner()).insert(
+    pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
         wire.id,
         PendingMsg {
             to: to.clone(),
@@ -596,10 +595,10 @@ fn start_retry_loop() {
             std::thread::sleep(Duration::from_secs(10));
             let mut resend: Vec<(String, Vec<u8>)> = Vec::new();
             {
-                let mut p = pending().lock().unwrap_or_else(|e| e.into_inner());
+                let mut p = pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 let now = Instant::now();
                 p.retain(|_, msg| msg.attempts < 5);
-                for (_id, msg) in p.iter_mut() {
+                for msg in p.values_mut() {
                     if now.duration_since(msg.last_sent) >= Duration::from_secs(15) {
                         msg.attempts += 1;
                         msg.last_sent = now;
