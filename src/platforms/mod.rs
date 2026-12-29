@@ -43,23 +43,41 @@ pub enum PlatformCommand {
 
 #[derive(Debug, Clone)]
 pub enum PlatformEvent {
-    Ready { platform: PlatformKind, local_address: String },
-    Incoming { platform: PlatformKind, from: String, payload: Vec<u8> },
-    Status { platform: PlatformKind, message: String },
-    Error { platform: PlatformKind, message: String },
+    Ready {
+        platform: PlatformKind,
+        local_address: String,
+    },
+    Incoming {
+        platform: PlatformKind,
+        from: String,
+        payload: Vec<u8>,
+    },
+    Status {
+        platform: PlatformKind,
+        message: String,
+    },
+    Error {
+        platform: PlatformKind,
+        message: String,
+    },
 }
 
 pub trait TransportAdapter: Send + Sync {
     fn kind(&self) -> PlatformKind;
-    fn start(&self, storage_dir: PathBuf, cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>, event_tx: mpsc::UnboundedSender<PlatformEvent>);
+    fn start(
+        &self,
+        storage_dir: PathBuf,
+        cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>,
+        event_tx: mpsc::UnboundedSender<PlatformEvent>,
+    );
 }
 
-pub mod nym;
 pub mod matrix;
+pub mod nym;
 pub mod reticulum;
 
-pub use nym::NymAdapter;
 pub use matrix::MatrixAdapter;
+pub use nym::NymAdapter;
 pub use reticulum::ReticulumAdapter;
 
 /// Pomocniczy router: można zarejestrować wiele adapterów.
@@ -69,7 +87,11 @@ pub struct PlatformRouter {
 }
 
 impl PlatformRouter {
-    pub fn new() -> Self { Self { txs: std::collections::HashMap::new() } }
+    pub fn new() -> Self {
+        Self {
+            txs: std::collections::HashMap::new(),
+        }
+    }
 
     pub fn register(&mut self, kind: &PlatformKind, tx: mpsc::UnboundedSender<PlatformCommand>) {
         self.txs.insert(kind.as_str().to_string(), tx);
@@ -77,7 +99,10 @@ impl PlatformRouter {
 
     pub fn send(&self, packet: WirePacket) -> bool {
         let key = packet.to.platform.as_str();
-        self.txs.get(key).map(|tx| tx.send(PlatformCommand::Send(packet)).is_ok()).unwrap_or(false)
+        self.txs
+            .get(key)
+            .map(|tx| tx.send(PlatformCommand::Send(packet)).is_ok())
+            .unwrap_or(false)
     }
 }
 

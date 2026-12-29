@@ -3,11 +3,13 @@ use crate::views::App;
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 mod storage;
 #[cfg(not(all(feature = "storage", not(target_arch = "wasm32"))))]
-mod storage { pub mod fjall_store {} } // placeholder; not used
-mod crypto;
+mod storage {
+    pub mod fjall_store {}
+} // placeholder; not used
 mod actions;
-mod platforms;
+mod crypto;
 mod network;
+mod platforms;
 mod state;
 
 mod components;
@@ -18,8 +20,8 @@ fn register_souls_scheme() {
     let Some(home) = std::env::var_os("HOME") else {
         return;
     };
-    let exec_path = std::env::var_os("APPIMAGE")
-        .or_else(|| std::env::current_exe().ok().map(Into::into));
+    let exec_path =
+        std::env::var_os("APPIMAGE").or_else(|| std::env::current_exe().ok().map(Into::into));
     let Some(exec_path) = exec_path else {
         return;
     };

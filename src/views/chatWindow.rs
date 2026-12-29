@@ -23,17 +23,11 @@ pub fn ChatWindow(
         recipient.set(initial_address);
     }
 
-    let current_draft = drafts()
-        .get(&chat_id)
-        .cloned()
-        .unwrap_or_default();
+    let current_draft = drafts().get(&chat_id).cloned().unwrap_or_default();
 
     let send_chat_id = chat_id.clone();
     let send = move |_| {
-        let current_text = drafts()
-            .get(&send_chat_id)
-            .cloned()
-            .unwrap_or_default();
+        let current_text = drafts().get(&send_chat_id).cloned().unwrap_or_default();
         let text = current_text.trim().to_string();
         let to = recipient().trim().to_string();
         if text.is_empty() || to.is_empty() {
@@ -74,7 +68,7 @@ pub fn ChatWindow(
                 div {
                     id: "",
                     h2 { "{chat_name}" }
-                    p { "Aktywny/a 10 minut temu" }   
+                    p { "Aktywny/a 10 minut temu" }
                 }
                 button {
                     svg {

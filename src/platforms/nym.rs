@@ -8,9 +8,16 @@ use tokio::sync::mpsc;
 pub struct NymAdapter;
 
 impl TransportAdapter for NymAdapter {
-    fn kind(&self) -> PlatformKind { PlatformKind::Nym }
+    fn kind(&self) -> PlatformKind {
+        PlatformKind::Nym
+    }
 
-    fn start(&self, storage_dir: PathBuf, mut cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>, event_tx: mpsc::UnboundedSender<PlatformEvent>) {
+    fn start(
+        &self,
+        storage_dir: PathBuf,
+        mut cmd_rx: mpsc::UnboundedReceiver<PlatformCommand>,
+        event_tx: mpsc::UnboundedSender<PlatformEvent>,
+    ) {
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
@@ -67,4 +74,3 @@ impl TransportAdapter for NymAdapter {
         });
     }
 }
-
