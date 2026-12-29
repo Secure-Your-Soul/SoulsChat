@@ -1,6 +1,9 @@
 use crate::crypto::e2ee::{self, Identity, PublicBundle};
 use bitcode::{Decode, Encode};
-use chacha20poly1305::{aead::{Aead, KeyInit, OsRng}, XChaCha20Poly1305, XNonce};
+use chacha20poly1305::{
+    XChaCha20Poly1305, XNonce,
+    aead::{Aead, KeyInit, OsRng},
+};
 use rand_core::RngCore;
 use std::collections::HashMap;
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519Secret};
@@ -80,18 +83,33 @@ fn rand_x25519() -> ([u8; 32], [u8; 32]) {
     (sk.to_bytes(), pk.to_bytes())
 }
 
-fn aead_encrypt(key: &[u8; 32], plaintext: &[u8], ad: &[u8]) -> Result<([u8; 24], Vec<u8>), String> {
+fn aead_encrypt(
+    key: &[u8; 32],
+    plaintext: &[u8],
+    ad: &[u8],
+) -> Result<([u8; 24], Vec<u8>), String> {
     let cipher = XChaCha20Poly1305::new(key.into());
     let mut nonce = [0u8; 24];
     OsRng.fill_bytes(&mut nonce);
-    let ct = cipher.encrypt(XNonce::from_slice(&nonce), chacha20poly1305::aead::Payload { msg: plaintext, aad: ad })
+    let ct = cipher
+        .encrypt(
+            XNonce::from_slice(&nonce),
+            chacha20poly1305::aead::Payload {
+                msg: plaintext,
+                aad: ad,
+            },
+        )
         .map_err(|_| "encrypt failed".to_string())?;
     Ok((nonce, ct))
 }
 
 fn aead_decrypt(key: &[u8; 32], nonce: &[u8; 24], ct: &[u8], ad: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = XChaCha20Poly1305::new(key.into());
-    cipher.decrypt(XNonce::from_slice(nonce), chacha20poly1305::aead::Payload { msg: ct, aad: ad })
+    cipher
+        .decrypt(
+            XNonce::from_slice(nonce),
+            chacha20poly1305::aead::Payload { msg: ct, aad: ad },
+        )
         .map_err(|_| "decrypt failed".to_string())
 }
 
@@ -108,17 +126,29 @@ fn header_ad(sender_nym: &str, sender_ed25519: &[u8; 32], header: &RatchetHeader
 fn signed_msg(env: &RatchetEnvelope) -> Vec<u8> {
     let mut msg = Vec::new();
     msg.push(env.ver);
-    if let Some(ct) = &env.bootstrap_kem_ct { msg.extend_from_slice(ct); }
-    if let Some(eph) = &env.bootstrap_eph_x25519 { msg.extend_from_slice(eph); }
+    if let Some(ct) = &env.bootstrap_kem_ct {
+        msg.extend_from_slice(ct);
+    }
+    if let Some(eph) = &env.bootstrap_eph_x25519 {
+        msg.extend_from_slice(eph);
+    }
     msg.extend_from_slice(env.sender_nym.as_bytes());
     msg.extend_from_slice(&env.sender_ed25519);
-    msg.extend_from_slice(&header_ad(&env.sender_nym, &env.sender_ed25519, &env.header));
+    msg.extend_from_slice(&header_ad(
+        &env.sender_nym,
+        &env.sender_ed25519,
+        &env.header,
+    ));
     msg.extend_from_slice(&env.nonce);
     msg.extend_from_slice(&env.ct);
     msg
 }
 
-pub fn init_session_as_sender(me: &Identity, peer_nym: String, peer: &PublicBundle) -> Result<SessionState, String> {
+pub fn init_session_as_sender(
+    me: &Identity,
+    peer_nym: String,
+    peer: &PublicBundle,
+) -> Result<SessionState, String> {
     e2ee::verify_public_bundle(peer)?;
 
     let (eph_priv, eph_pub) = rand_x25519();
@@ -154,7 +184,14 @@ pub fn init_session_as_sender(me: &Identity, peer_nym: String, peer: &PublicBund
     })
 }
 
-pub fn init_session_as_receiver(me: &Identity, sender_nym: String, sender_bundle: &PublicBundle, bootstrap_kem_ct: &[u8], bootstrap_eph_x25519: &[u8; 32], sender_ratchet_pub: [u8; 32]) -> Result<SessionState, String> {
+pub fn init_session_as_receiver(
+    me: &Identity,
+    sender_nym: String,
+    sender_bundle: &PublicBundle,
+    bootstrap_kem_ct: &[u8],
+    bootstrap_eph_x25519: &[u8; 32],
+    sender_ratchet_pub: [u8; 32],
+) -> Result<SessionState, String> {
     e2ee::verify_public_bundle(sender_bundle)?;
     let my_x_priv = me.x25519_secret_bytes();
     let x_ss = dh(&my_x_priv, bootstrap_eph_x25519);
@@ -196,12 +233,23 @@ pub fn init_session_as_receiver(me: &Identity, sender_nym: String, sender_bundle
     })
 }
 
-pub fn encrypt_message(me: &Identity, my_nym: &str, st: &mut SessionState, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let ck = st.send_chain_key.ok_or("missing send chain (init session)")?;
+pub fn encrypt_message(
+    me: &Identity,
+    my_nym: &str,
+    st: &mut SessionState,
+    plaintext: &[u8],
+) -> Result<Vec<u8>, String> {
+    let ck = st
+        .send_chain_key
+        .ok_or("missing send chain (init session)")?;
     let (ck2, mk) = kdf_chain(&ck);
     st.send_chain_key = Some(ck2);
 
-    let header = RatchetHeader { dh_pub: st.send_ratchet_pub, pn: st.pn, n: st.ns };
+    let header = RatchetHeader {
+        dh_pub: st.send_ratchet_pub,
+        pn: st.pn,
+        n: st.ns,
+    };
     st.ns += 1;
 
     let mut env = RatchetEnvelope {
@@ -236,15 +284,21 @@ const MAX_SKIP: u32 = 1000;
 const MAX_SKIPPED_KEYS: usize = 2000;
 
 fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
-    if st.nr > until { return Ok(()); }
-    if until - st.nr > MAX_SKIP { return Err("too many skipped messages".into()); }
+    if st.nr > until {
+        return Ok(());
+    }
+    if until - st.nr > MAX_SKIP {
+        return Err("too many skipped messages".into());
+    }
     let mut ck = st.recv_chain_key.ok_or("missing recv chain")?;
     while st.nr < until {
         let (ck2, mk) = kdf_chain(&ck);
         ck = ck2;
         if let Some(dh_pub) = st.recv_ratchet_pub {
             if st.skipped.len() >= MAX_SKIPPED_KEYS {
-                if let Some(k) = st.skipped.keys().next().cloned() { st.skipped.remove(&k); }
+                if let Some(k) = st.skipped.keys().next().cloned() {
+                    st.skipped.remove(&k);
+                }
             }
             st.skipped.insert((dh_pub, st.nr), mk);
         }
@@ -276,9 +330,15 @@ fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) -> Result<(), Strin
     Ok(())
 }
 
-pub fn decrypt_message(_me: &Identity, st: &mut SessionState, payload: &[u8]) -> Result<(String, Vec<u8>), String> {
+pub fn decrypt_message(
+    _me: &Identity,
+    st: &mut SessionState,
+    payload: &[u8],
+) -> Result<(String, Vec<u8>), String> {
     let env: RatchetEnvelope = bitcode::decode(payload).map_err(|e| e.to_string())?;
-    if env.ver != 3 { return Err("unsupported ratchet envelope version".into()); }
+    if env.ver != 3 {
+        return Err("unsupported ratchet envelope version".into());
+    }
     if env.sender_ed25519 != st.peer_ed25519 {
         return Err("sender key does not match session peer (identity changed)".into());
     }
@@ -326,7 +386,15 @@ mod tests {
         let env = encrypt_message(&a, "a", &mut sa, msg).unwrap();
         // receiver init
         let env_dec: RatchetEnvelope = bitcode::decode(&env).unwrap();
-        let mut sb = init_session_as_receiver(&b, "a".into(), &a.public_bundle(), env_dec.bootstrap_kem_ct.as_ref().unwrap(), env_dec.bootstrap_eph_x25519.as_ref().unwrap(), env_dec.header.dh_pub).unwrap();
+        let mut sb = init_session_as_receiver(
+            &b,
+            "a".into(),
+            &a.public_bundle(),
+            env_dec.bootstrap_kem_ct.as_ref().unwrap(),
+            env_dec.bootstrap_eph_x25519.as_ref().unwrap(),
+            env_dec.header.dh_pub,
+        )
+        .unwrap();
         let (_from, pt) = decrypt_message(&b, &mut sb, &env).unwrap();
         assert_eq!(pt, msg);
     }
