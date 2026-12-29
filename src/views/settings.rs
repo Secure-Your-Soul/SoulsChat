@@ -77,6 +77,22 @@ pub fn Settings() -> Element {
                 p { "{key_status}" }
             }
 
+            div { style: "margin-top:12px; display:flex; flex-direction:column; gap:8px; width:100%;",
+                h3 { "Grupy (MLS)" }
+                button { r#type: "button", onclick: move |_| {
+                    match crate::mls_group::my_key_package().map(|b| e2ee::to_hex(&b)) {
+                        Ok(hex) => { let js = format!("navigator.clipboard.writeText({hex:?}).catch(() => {{}});"); spawn(async move { let _ = document::eval(&js); }); key_status.set("Skopiowano MLS KeyPackage (hex)".into()); }
+                        Err(e) => key_status.set(format!("Błąd KeyPackage: {e}")),
+                    }
+                }, "Kopiuj mój MLS KeyPackage" }
+                button { r#type: "button", onclick: move |_| {
+                    match crate::mls_group::create_group("souls-group") {
+                        Ok(id) => key_status.set(format!("Utworzono grupę MLS: {id}")),
+                        Err(e) => key_status.set(format!("Błąd tworzenia grupy: {e}")),
+                    }
+                }, "Utwórz grupę MLS" }
+            }
+
             button {
                 r#type: "button",
                 svg {

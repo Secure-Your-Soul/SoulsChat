@@ -363,6 +363,7 @@ pub fn init_e2ee(password: &str) {
         if let Ok(bytes) = id.to_encrypted_bytes(password) { let _ = std::fs::write(&path, bytes); }
         id
     };
+    crate::mls_group::init_mls(&identity.x25519_public_bytes());
     *E2EE_IDENTITY.write() = Some(identity);
 }
 
