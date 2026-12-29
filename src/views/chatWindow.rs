@@ -1,5 +1,6 @@
 use crate::components::ChatAvatar;
-use crate::state::{send_mixnet_message, NYM_MESSAGES};
+use crate::network::send_mixnet_message;
+use crate::state::NYM_MESSAGES;
 use dioxus::prelude::*;
 use std::collections::HashMap;
 
@@ -22,24 +23,23 @@ pub fn ChatWindow(
         recipient.set(initial_address);
     }
 
-    let current_draft = drafts()
-        .get(&chat_id)
-        .cloned()
-        .unwrap_or_default();
+    let current_draft = drafts().get(&chat_id).cloned().unwrap_or_default();
 
     let send_chat_id = chat_id.clone();
     let send = move |_| {
-        let current_text = drafts()
-            .get(&send_chat_id)
-            .cloned()
-            .unwrap_or_default();
+        let current_text = drafts().get(&send_chat_id).cloned().unwrap_or_default();
         let text = current_text.trim().to_string();
         let to = recipient().trim().to_string();
         if text.is_empty() || to.is_empty() {
             return;
         }
         if send_mixnet_message(to, text.clone()) {
-            NYM_MESSAGES.write().push(format!("Ja: {text}"));
+            NYM_MESSAGES.write().push(crate::state::ChatMessage {
+                chat_id: send_chat_id.clone(),
+                from_me: true,
+                body: text,
+                ts_ms: 0,
+            });
             drafts.write().remove(&send_chat_id);
         }
     };
@@ -68,7 +68,7 @@ pub fn ChatWindow(
                 div {
                     id: "",
                     h2 { "{chat_name}" }
-                    p { "Aktywny/a 10 minut temu" }   
+                    p { "Aktywny/a 10 minut temu" }
                 }
                 button {
                     svg {
@@ -101,8 +101,8 @@ pub fn ChatWindow(
 
             div {
                 id: "chatMessages",
-                for m in NYM_MESSAGES() {
-                    p { "{m}" }
+                for msg in NYM_MESSAGES().iter().filter(|m| m.chat_id == chat_id).cloned() {
+                    p { "{msg.body}" }
                 }
             }
             div {

@@ -1,5 +1,5 @@
 [package]
-name = "SoulsChat"
+name = "Souls"
 version = "0.1.0"
 authors = ["Denis Kontek <deniskontek@securesouls.com>"]
 edition = "2024"
@@ -7,33 +7,77 @@ edition = "2024"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-dioxus = { version = "0.7.10", features = ["router", "fullstack"] }
+dioxus = { version = "0.7.10", features = ["router"] }
 dioxus-i18n = "0.6"
 include_dir = "0.7"
 sys-locale = "0.3"
-nym-sdk = "1"
-tokio = { version = "1", features = ["full"] }
+nym-sdk = "4"
 futures = "0.3"
-base64 = "0.23.1"
 directories = "6"
 qrcode = "0.15"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "sync", "macros"] }
+openmls = "0.10.0"
+openmls_rust_crypto = "0.7.0"
+openmls_basic_credential = "0.7.0"
+openmls_traits = "0.7.0"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+pqcrypto-mlkem = "0.1"
+pqcrypto-traits = "0.3"
+sha2 = "0.10"
+blake3 = "1"
+chacha20poly1305 = "0.10"
+rand_core = { version = "0.6", features = ["getrandom"] }
+bitcode = "0.6.9"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+argon2 = "0.5"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+fjall = { version = "3.1.13", optional = true }
+zstd = { version = "0.14.6", optional = true }
 
 [features]
 default = ["web"]
 # The feature that are only required for the web = ["dioxus/web"] build target should be optional and only enabled in the web = ["dioxus/web"] feature
 web = ["dioxus/web"]
 # The feature that are only required for the desktop = ["dioxus/desktop"] build target should be optional and only enabled in the desktop = ["dioxus/desktop"] feature
-desktop = ["dioxus/desktop"]
+desktop = ["dioxus/desktop", "storage"]
 # The feature that are only required for the mobile = ["dioxus/mobile"] build target should be optional and only enabled in the mobile = ["dioxus/mobile"] feature
-mobile = ["dioxus/mobile"]
+mobile = ["dioxus/mobile", "storage"]
 # The feature that are only required for the server = ["dioxus/server"] build target should be optional and only enabled in the server = ["dioxus/server"] feature
 server = ["dioxus/server"]
+
+storage = [
+    "dep:fjall",
+    "dep:zstd",
+]
 
 [lints.rust]
 non_snake_case = "allow"
 
+# ============================================================
+# PROFILES
+# ============================================================
+
+# Development profile — used by `cargo build` and `dx serve` (default)
+[profile.dev]
+opt-level = 0            # No optimization — fastest compile, slowest runtime
+debug = true             # Keep debug symbols — for breakpoints
+debug-assertions = true  # Enable debug_assert!() — catches bugs early
+overflow-checks = true   # Panic on integer overflow — catches bugs
+lto = false              # No link-time optimization — faster builds
+codegen-units = 256      # Max parallelism — fastest compilation
+incremental = true       # Incremental compilation — fast rebuilds
+panic = "unwind"         # Unwind on panic — needed by async runtimes
+strip = "none"           # Keep all symbols — for debugging
+
+# Release profile — used by `cargo build --release` and `dx build --release`
 [profile.release]
-strip = true
-opt-level = "z"
-lto = true
-codegen-units = 1
+opt-level = 3            # Maximum optimization — fastest runtime
+debug = false            # No debug symbols — smaller binary
+debug-assertions = false # Disable debug_assert!() — faster
+overflow-checks = false  # Disable overflow checks — faster
+lto = "fat"              # Full link-time optimization — best performance
+codegen-units = 1        # Single codegen unit — best optimization
+incremental = false      # No incremental — pointless for release
+panic = "abort"          # Abort on panic — smaller, faster
+strip = "symbols"        # Strip all symbols — smallest binary

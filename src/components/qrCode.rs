@@ -1,5 +1,3 @@
-use crate::assets_embed::FAVICON_BYTES;
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use dioxus::prelude::*;
 use dioxus_i18n::tid;
 use qrcode::{Color, EcLevel, QrCode};
@@ -55,7 +53,7 @@ pub fn GenerateQRcode(
         });
     };
 
-    let icon_src = format!("data:image/x-icon;base64,{}", STANDARD.encode(FAVICON_BYTES));
+    let icon_src = asset!("/assets/favicon.ico");
     let icon_px = (size_px as f32 * 0.24) as u32;
     let show_overlay = hovered() || copied();
 
