@@ -42,7 +42,7 @@ jobs:
 
       - name: Install SoulsCLI
         if: steps.cache-soulscli.outputs.cache-hit != 'true'
-        run: cargo install --git https://github.com/8989denis/SoulsCLI.git --locked
+        run: cargo install --git https://github.com/Secure-Your-Soul/SoulsCLI.git --locked
 
       - name: Format check
         run: cargo fmt --all -- --check
