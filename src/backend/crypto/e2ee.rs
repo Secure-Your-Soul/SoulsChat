@@ -59,7 +59,7 @@ pub struct Identity {
 impl Identity {
     #[must_use]
     pub fn generate() -> Self {
-        let x_secret = X25519Secret::random_from_rng(OsRng);
+        let x_secret = X25519Secret::random();
         let x_public = X25519PublicKey::from(&x_secret);
         let (kem_public, kem_secret) = mlkem1024::keypair();
         let mut ed_seed = [0u8; 32];
@@ -112,7 +112,7 @@ impl Identity {
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
         let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-        let mut nonce = <[u8; 24]>::from(nonce);
+        let nonce = <[u8; 24]>::from(nonce);
 
         let mut key = [0u8; 32];
         Argon2::default()
@@ -225,7 +225,7 @@ pub fn encrypt_for(
     verify_public_bundle(peer)?;
     let peer_x = X25519PublicKey::from(peer.x25519);
 
-    let eph_secret = X25519Secret::random_from_rng(OsRng);
+    let eph_secret = X25519Secret::random();
     let eph_public = X25519PublicKey::from(&eph_secret);
     let x_ss = eph_secret.diffie_hellman(&peer_x);
 

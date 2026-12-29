@@ -30,7 +30,7 @@ openmls_rust_crypto = "0.7.0"
 openmls_basic_credential = "0.7.0"
 openmls_traits = "0.7.0"
 openmls_memory_storage = "0.7"
-x25519-dalek = { version = "2", features = ["static_secrets"] }
+x25519-dalek = { version = "3", features = ["static_secrets"] }
 pqcrypto-mlkem = "0.1"
 pqcrypto-traits = "0.3"
 zeroize = { version = "1", features = ["derive"] }
