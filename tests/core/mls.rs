@@ -1,15 +1,7 @@
-use souls::crypto::mls::{self, GroupRuntime, MlsIdentity, SoulsMlsProvider};
-use std::collections::HashMap;
+use souls::crypto::mls::{self, MlsIdentity, SoulsMlsProvider};
 
 fn setup() {
-    let mut g = mls::groups().lock().unwrap();
-    if g.is_none() {
-        *g = Some(GroupRuntime {
-            provider: SoulsMlsProvider::default(),
-            identity: MlsIdentity::new(b"test-identity").unwrap(),
-            groups: HashMap::new(),
-        });
-    }
+    let _ = mls::init_mls(b"test-identity");
 }
 
 #[test]
