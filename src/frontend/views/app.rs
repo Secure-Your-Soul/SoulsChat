@@ -1,4 +1,4 @@
-use crate::crypto::e2ee::init_e2ee;
+use crate::crypto::e2ee::init_e2ee_default;
 use crate::network::start_mixnet;
 use crate::views::chats::ActiveChatSignal;
 use crate::views::{Navbar, Sites};
@@ -95,7 +95,7 @@ pub fn App() -> Element {
     });
 
     use_hook(|| {
-        init_e2ee("souls-local");
+        init_e2ee_default();
         #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
         {
             let path = if let Some(proj_dirs) =
