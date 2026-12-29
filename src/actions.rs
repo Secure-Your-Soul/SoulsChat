@@ -75,6 +75,10 @@ pub fn mls_create_group(name: &str) -> Result<String, String> { crate::crypto::m
 pub fn mls_add_member(group_id: &str, key_package_hex: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
     let bytes = e2ee::from_hex(key_package_hex)?; crate::crypto::mls::add_member(group_id, &bytes)
 }
+pub fn mls_add_member_hex(group_id: &str, key_package_hex: &str) -> Result<(String, String), String> {
+    let (commit, welcome) = mls_add_member(group_id, key_package_hex)?;
+    Ok((e2ee::to_hex(&commit), e2ee::to_hex(&welcome)))
+}
 pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
     let bytes = e2ee::from_hex(welcome_hex)?; crate::crypto::mls::join_group(&bytes)
 }
