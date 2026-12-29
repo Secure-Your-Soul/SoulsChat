@@ -36,24 +36,32 @@ pub fn import_contact_key(contact: &PeerId, key_hex: &str) -> Result<String, Str
 pub fn mark_verified(contact: &PeerId) { VERIFIED_PEERS.write().insert(contact.address.clone(), true); }
 pub fn is_verified(contact: &PeerId) -> bool { VERIFIED_PEERS.read().get(&contact.address).copied().unwrap_or(false) }
 
-// Jedna funkcja do wysyłki: UI podaje cel + tekst, platforma dobiera się z PeerId.
-pub fn send_message(contact: &PeerId, text: &str) -> bool {
-    match contact.platform {
-        PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
-        _ => {
-            // Docelowo: network::send_encrypted_via_router(contact, text)
-            let _ = (contact, text);
-            false
+pub enum ChatTarget {
+    Direct(PeerId),
+    Group { group_id: String, recipients: Vec<PeerId> },
+}
+
+// Jedna funkcja do UI: podajesz cel i tekst.
+pub fn send(target: &ChatTarget, text: &str) -> bool {
+    match target {
+        ChatTarget::Direct(contact) => match contact.platform {
+            PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
+            _ => false, // TODO: router dla innych platform
+        },
+        ChatTarget::Group { group_id, recipients } => {
+            let nym_recipients: Vec<String> = recipients.iter()
+                .filter(|p| p.platform == PlatformKind::Nym)
+                .map(|p| p.address.clone())
+                .collect();
+            network::send_group_mixnet_message(group_id, text, nym_recipients)
         }
     }
 }
 
+// Alias kompatybilny
+pub fn send_message(contact: &PeerId, text: &str) -> bool { send(&ChatTarget::Direct(contact.clone()), text) }
 pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
-    let nym_recipients: Vec<String> = recipients.into_iter()
-        .filter(|p| p.platform == PlatformKind::Nym)
-        .map(|p| p.address)
-        .collect();
-    network::send_group_mixnet_message(group_id, text, nym_recipients)
+    send(&ChatTarget::Group { group_id: group_id.to_string(), recipients }, text)
 }
 
 // MLS / grupy (niezależne od UI)
