@@ -44,10 +44,15 @@ pub enum ChatTarget {
 // Jedna funkcja do UI: podajesz cel i tekst.
 pub fn send(target: &ChatTarget, text: &str) -> bool {
     match target {
-        ChatTarget::Direct(contact) => match contact.platform {
-            PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
-            _ => false, // TODO: router dla innych platform
-        },
+        ChatTarget::Direct(contact) => {
+            if !is_verified(contact) {
+                set_status("Ostrzeżenie: kontakt niezweryfikowany (fingerprint). Wysyłam, ale zweryfikuj tożsamość.");
+            }
+            match contact.platform {
+                PlatformKind::Nym => network::send_mixnet_message(contact.address.clone(), text),
+                _ => false, // TODO: router dla innych platform
+            }
+        }
         ChatTarget::Group { group_id, recipients } => {
             let nym_recipients: Vec<String> = recipients.iter()
                 .filter(|p| p.platform == PlatformKind::Nym)
