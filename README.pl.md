@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSoulsChat&size=square&mode=dark&font=geist&subtitle=Prywatny+komunikator+w+Rust%3A+transport+Nym+mixnet+i+szyfrowanie+end-to-end+nowoczesn%C4%85+kryptografi%C4%85.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
+![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSouls&size=square&mode=dark&font=geist&subtitle=Prywatny+komunikator+w+Rust%3A+transport+Nym+mixnet+i+szyfrowanie+end-to-end+nowoczesn%C4%85+kryptografi%C4%85.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
 
 [![GitHub Stars](https://www.shieldcn.dev/github/stars/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/stargazers)
 [![GitHub Forks](https://www.shieldcn.dev/github/forks/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/forks)
@@ -121,12 +121,21 @@ dx serve --platform web
 
 ```text
 src/
-├─ actions.rs          # Gotowce pod UI
-├─ network.rs          # Przepływ wiadomości / wire
+├─ main.rs             # Punkt startowy aplikacji
+├─ actions.rs          # Gotowce pod UI (proste API dla UI)
+├─ network.rs          # Przepływ wiadomości / wire / ack / retry
 ├─ state.rs            # Stan aplikacji
-├─ crypto/             # E2EE, ratchet, MLS
-├─ platforms/          # Adaptery transportu (Nym/Matrix/Reticulum)
-├─ storage/            # Zapis fjall
+├─ crypto/
+│  ├─ e2ee.rs          # Tożsamość, szyfrowanie, podpisy
+│  ├─ ratchet.rs       # Warstwa sesji 1:1 Double Ratchet
+│  └─ mls.rs           # Obsługa grup MLS
+├─ platforms/
+│  ├─ mod.rs           # Wspólny interfejs platform / router
+│  ├─ nym.rs           # Adapter Nym
+│  ├─ matrix.rs        # Adapter Matrix (slot)
+│  └─ reticulum.rs     # Adapter Reticulum (slot)
+├─ storage/
+│  └─ fjall_store.rs   # Lokalny zapis Fjall
 ├─ components/         # Komponenty UI
 └─ views/              # Widoki aplikacji
 ```

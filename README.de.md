@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSoulsChat&size=square&mode=dark&font=geist&subtitle=Privater+Messenger+in+Rust%3A+Nym-Mixnet-Transport+und+Ende-zu-Ende-Verschl%C3%BCsselung+mit+moderner+Kryptografie.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
+![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSouls&size=square&mode=dark&font=geist&subtitle=Privater+Messenger+in+Rust%3A+Nym-Mixnet-Transport+und+Ende-zu-Ende-Verschl%C3%BCsselung+mit+moderner+Kryptografie.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
 
 [![GitHub Stars](https://www.shieldcn.dev/github/stars/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/stargazers)
 [![GitHub Forks](https://www.shieldcn.dev/github/forks/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/forks)
@@ -92,7 +92,7 @@ XChaCha20-Poly1305, BLAKE3, Ed25519-Signaturen, 1:1 Double-Ratchet-Sitzungen
 4. Nachrichten werden lokal verschlüsselt und über das Nym-Mixnet gesendet.
 5. Der Empfänger entschlüsselt lokal; der Zustand bleibt auf dem Gerät.
 
-## Roadmap
+## Entwicklungsplan
 
 - Vollständige MLS-Gruppen-Flows und Gruppen-UX
 - Weitere Transport-Adapter (Matrix, Reticulum und andere)
@@ -113,23 +113,23 @@ dx serve --platform web
 
 ```text
 src/
-├─ main.rs             # App entrypoint
-├─ actions.rs          # UI-ready actions (simple API for UI)
-├─ network.rs          # Message flow / wire / ack / retry
-├─ state.rs            # App state
+├─ main.rs             # Einstiegspunkt der App
+├─ actions.rs          # UI-Aktionen (einfache API für UI)
+├─ network.rs          # Nachrichtenfluss / Wire / Ack / Retry
+├─ state.rs            # App-Zustand
 ├─ crypto/
-│  ├─ e2ee.rs          # Identity, encryption, signatures
-│  ├─ ratchet.rs       # 1:1 Double Ratchet session layer
-│  └─ mls.rs           # MLS group support
+│  ├─ e2ee.rs          # Identität, Verschlüsselung, Signaturen
+│  ├─ ratchet.rs       # 1:1 Double-Ratchet-Sitzungsschicht
+│  └─ mls.rs           # MLS-Gruppenunterstützung
 ├─ platforms/
-│  ├─ mod.rs           # Shared platform interface / router
-│  ├─ nym.rs           # Nym adapter
-│  ├─ matrix.rs        # Matrix adapter (slot)
-│  └─ reticulum.rs     # Reticulum adapter (slot)
+│  ├─ mod.rs           # Gemeinsame Plattform-Schnittstelle / Router
+│  ├─ nym.rs           # Nym-Adapter
+│  ├─ matrix.rs        # Matrix-Adapter (Slot)
+│  └─ reticulum.rs     # Reticulum-Adapter (Slot)
 ├─ storage/
-│  └─ fjall_store.rs   # Local Fjall storage
-├─ components/         # UI components
-└─ views/              # App views
+│  └─ fjall_store.rs   # Lokaler Fjall-Speicher
+├─ components/         # UI-Komponenten
+└─ views/              # App-Ansichten
 ```
 
 ## Lizenz
