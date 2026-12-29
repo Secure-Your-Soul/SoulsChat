@@ -229,7 +229,7 @@ pub fn start_mixnet() {
                             if let Ok(wire) = bitcode::decode::<WireMessage>(&bytes) {
                                 match wire.kind {
                                     WireKind::Ack(ack_id) => {
-                                        pending().lock().unwrap().remove(&ack_id);
+                                        pending().lock().unwrap_or_else(|e| e.into_inner()).remove(&ack_id);
                                         should_push = false;
                                     }
                                     WireKind::Msg(text) => {
@@ -324,7 +324,7 @@ pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
         Ok(p) => p,
         Err(e) => { *NYM_STATUS.write() = e; return false; }
     };
-    pending().lock().unwrap().insert(wire.id, PendingMsg { to: recipient.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
+    pending().lock().unwrap_or_else(|e| e.into_inner()).insert(wire.id, PendingMsg { to: recipient.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
     send_raw(&recipient, payload)
 }
 
@@ -335,7 +335,7 @@ pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> 
         Ok(p) => p,
         Err(e) => { *NYM_STATUS.write() = e; return false; }
     };
-    pending().lock().unwrap().insert(wire.id, PendingMsg { to: recipient.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
+    pending().lock().unwrap_or_else(|e| e.into_inner()).insert(wire.id, PendingMsg { to: recipient.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
     send_raw(&recipient, payload)
 }
 
@@ -352,7 +352,7 @@ pub fn send_group_mixnet_message(group_id: impl Into<String>, text: impl Into<St
         let plain = bitcode::encode(&wire);
         match encrypt_payload_for_peer(&to, &plain) {
             Ok(payload) => {
-                pending().lock().unwrap().insert(wire.id, PendingMsg { to: to.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
+                pending().lock().unwrap_or_else(|e| e.into_inner()).insert(wire.id, PendingMsg { to: to.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
                 ok = send_raw(&to, payload) && ok;
             }
             Err(e) => { *NYM_STATUS.write() = e; ok = false; }
@@ -371,7 +371,7 @@ pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bo
         Err(e) => { *NYM_STATUS.write() = e; return false; }
     };
 
-    pending().lock().unwrap().insert(wire.id, PendingMsg { to: to.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
+    pending().lock().unwrap_or_else(|e| e.into_inner()).insert(wire.id, PendingMsg { to: to.clone(), payload: payload.clone(), attempts: 1, last_sent: Instant::now() });
     send_raw(&to, payload)
 }
 
@@ -390,7 +390,7 @@ fn start_retry_loop() {
         std::thread::sleep(Duration::from_secs(10));
         let mut resend: Vec<(String, Vec<u8>)> = Vec::new();
         {
-            let mut p = pending().lock().unwrap();
+            let mut p = pending().lock().unwrap_or_else(|e| e.into_inner());
             let now = Instant::now();
             p.retain(|_, msg| msg.attempts < 5);
             for (_id, msg) in p.iter_mut() {

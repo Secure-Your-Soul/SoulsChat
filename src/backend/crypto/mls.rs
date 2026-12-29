@@ -129,7 +129,7 @@ pub fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).co
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32]) -> Result<(), String> {
-    let g = groups().lock().unwrap();
+    let g = groups().lock().unwrap_or_else(|e| e.into_inner());
     let Some(rt) = g.as_ref() else { return Ok(()); };
     let ids: Vec<String> = rt.groups.keys().cloned().collect();
     let plain = bitcode::encode(&ids);
@@ -144,7 +144,7 @@ pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32])
     store.save(b"mls_group_members", &sealed2, true).map_err(|e| e.to_string())?;
 
     // zapisz pełny storage OpenMLS (grupy/klucze) w fjall (zaszyfrowane)
-    let values: std::collections::HashMap<Vec<u8>, Vec<u8>> = rt.provider.storage.values.read().unwrap().clone();
+    let values: std::collections::HashMap<Vec<u8>, Vec<u8>> = rt.provider.storage.values.read().unwrap_or_else(|e| e.into_inner()).clone();
     let plain3 = bitcode::encode(&values);
     let sealed3 = crate::crypto::e2ee::seal_local(storage_key, &plain3).map_err(|e| e.to_string())?;
     store.save(b"mls_provider_storage", &sealed3, true).map_err(|e| e.to_string())?;
@@ -170,9 +170,9 @@ pub fn load_mls_state_from_db(db_path: &std::path::Path, storage_key: &[u8;32]) 
     if let Some(sealed3) = store.read::<Vec<u8>>(b"mls_provider_storage").map_err(|e| e.to_string())? {
         if let Ok(plain3) = crate::crypto::e2ee::open_local(storage_key, &sealed3) {
             if let Ok(values) = bitcode::decode::<std::collections::HashMap<Vec<u8>, Vec<u8>>>(&plain3) {
-                let mut g = groups().lock().unwrap();
+                let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
                 if let Some(rt) = g.as_mut() {
-                    *rt.provider.storage.values.write().unwrap() = values;
+                    *rt.provider.storage.values.write().unwrap_or_else(|e| e.into_inner()) = values;
                     // odtwórz grupy po id
                     for id in &ids {
                         if rt.groups.contains_key(id) { continue; }
@@ -194,20 +194,20 @@ fn hex_to_bytes(s: &str) -> Option<Vec<u8>> {
 }
 
 pub fn init_mls(identity_bytes: &[u8]) {
-    let mut g = groups().lock().unwrap();
+    let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
     if g.is_none() {
         *g = Some(GroupRuntime { provider: SoulsMlsProvider::default(), identity: MlsIdentity::new(identity_bytes), groups: HashMap::new() });
     }
 }
 
 pub fn my_key_package() -> Result<Vec<u8>, String> {
-    let mut g = groups().lock().unwrap();
+    let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     rt.identity.key_package_bytes(&rt.provider)
 }
 
 pub fn create_group(group_name: &str) -> Result<String, String> {
-    let mut g = groups().lock().unwrap();
+    let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     let group = build_group(&rt.provider, &rt.identity, group_name.as_bytes())?;
     let id = hex(group.group_id().as_slice());
@@ -216,14 +216,14 @@ pub fn create_group(group_name: &str) -> Result<String, String> {
 }
 
 pub fn add_member(group_id_hex: &str, key_package_bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
-    let mut g = groups().lock().unwrap();
+    let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;
     add_member_from_key_package(&rt.provider, group, &rt.identity.signer, key_package_bytes)
 }
 
 pub fn join_group(welcome_bytes: &[u8]) -> Result<String, String> {
-    let mut g = groups().lock().unwrap();
+    let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     let group = join_from_welcome(&rt.provider, welcome_bytes)?;
     let id = hex(group.group_id().as_slice());
@@ -232,14 +232,14 @@ pub fn join_group(welcome_bytes: &[u8]) -> Result<String, String> {
 }
 
 pub fn send_group(group_id_hex: &str, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let mut g = groups().lock().unwrap();
+    let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;
     encrypt_group_message(&rt.provider, group, &rt.identity.signer, plaintext)
 }
 
 pub fn receive_group(group_id_hex: &str, msg_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
-    let mut g = groups().lock().unwrap();
+    let mut g = groups().lock().unwrap_or_else(|e| e.into_inner());
     let rt = g.as_mut().ok_or("MLS not initialized")?;
     let group = rt.groups.get_mut(group_id_hex).ok_or("group not found")?;
     decrypt_group_message(&rt.provider, group, msg_bytes)
