@@ -64,13 +64,13 @@ XChaCha20-Poly1305, BLAKE3, podpisy Ed25519, sesyje 1:1 Double Ratchet
 
 ## Funkcyje
 
-- Czaty 1:1 przez Nym mixnet
+- Czaty 1:1 bez Nym mixnet
 - Wiadōmości E2EE (hybryda X25519 + ML-KEM-1024, XChaCha20-Poly1305)
 - Podpisy Ed25519 i weryfikacyjŏ fingerprintōw kluczy
 - Warstwa sesyji 1:1 Double Ratchet (PFS/PCS)
 - Ôbsuga grup MLS (OpenMLS)
 - Lokalny zaszyfrowany zapis stanu aplikacyje/sesyji (Fjall)
-- Wymiynianie kluczy/kōntaktōw przez QR
+- Wymiynianie kluczy/kōntaktōw bez QR
 - Aplikacyjŏ wieloplatformowŏ: desktop, mobile, web
 - Architektura adapterōw platform (sloty Nym, Matrix, Reticulum)
 
@@ -90,7 +90,7 @@ XChaCha20-Poly1305, BLAKE3, podpisy Ed25519, sesyje 1:1 Double Ratchet
 1. Aplikacyjŏ tworzōm lokalnõ tożsamość kryptograficznõ.
 2. Kōntakty wymiyniajōm klucze (QR/bundle) i weryfikujōm fingerprinty.
 3. Tworzōm sie bezpiecznŏ sesyjŏ (hybrydowe uzgodnianie kluczy + ratchet dlo 1:1).
-4. Wiadōmości sōm szyfrowane lokalnie i wysyłane przez Nym mixnet.
+4. Wiadōmości sōm szyfrowane lokalnie i wysyłane bez Nym mixnet.
 5. Ôdbiyrŏcz ôdszyfrowuje lokalnie; stan ôstoje na urządzeniu.
 
 ## Plan rozwoju
@@ -101,7 +101,7 @@ XChaCha20-Poly1305, BLAKE3, podpisy Ed25519, sesyje 1:1 Double Ratchet
 - Zaszyfrowane backupy/eksport
 - Dopracowanie mobile i buildy release
 
-## Budowa ze źrōdeł
+## Zbuduj ze źrōdłōw
 
 Wymŏganiŏ: Rust stable i Dioxus CLI (`dx`).
 
