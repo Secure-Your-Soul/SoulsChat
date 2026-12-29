@@ -75,8 +75,7 @@ fn start_transport_backend(
                         match ev {
                             PlatformEvent::Ready { local_address, .. } => { let _ = event_tx.send(NetEvent::MyAddress(local_address)); let _ = event_tx.send(NetEvent::Status("Połączono".into())); }
                             PlatformEvent::Incoming { payload, .. } => { let _ = event_tx.send(NetEvent::IncomingMessage { payload }); }
-                            PlatformEvent::Status { message, .. } => { let _ = event_tx.send(NetEvent::Status(message)); }
-                            PlatformEvent::Error { message, .. } => { let _ = event_tx.send(NetEvent::Status(message)); }
+                            PlatformEvent::Status { message, .. } | PlatformEvent::Error { message, .. } => { let _ = event_tx.send(NetEvent::Status(message)); }
                         }
                     }
                     Some(cmd) = cmd_rx.recv() => {
@@ -456,7 +455,7 @@ pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
             return false;
         }
     };
-    let to = recipient.clone();
+    let to = recipient;
     pending()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -487,7 +486,7 @@ pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> 
             return false;
         }
     };
-    let to = recipient.clone();
+    let to = recipient;
     pending()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
