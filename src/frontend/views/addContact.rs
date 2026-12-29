@@ -39,10 +39,7 @@ pub fn AddContact() -> Element {
 }
 
 #[component]
-fn AddContactModal(
-    on_close: EventHandler<()>,
-    on_submit: EventHandler<String>,
-) -> Element {
+fn AddContactModal(on_close: EventHandler<()>, on_submit: EventHandler<String>) -> Element {
     let mut contact_input = use_signal(String::new);
 
     rsx! {

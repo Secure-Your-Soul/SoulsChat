@@ -2,12 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [dev, stable]
   pull_request:
-    branches: [dev, stable]
 
 jobs:
-  check-test:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,9 +25,30 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
-      - name: Cargo check
-        run: cargo check --features desktop
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
-      - name: Cargo test
-        run: cargo test --features desktop
+      - name: Cache SoulsCLI
+        id: cache-soulscli
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/s
+          key: ${{ runner.os }}-soulscli-0.0.3
+
+      - name: Install SoulsCLI
+        if: steps.cache-soulscli.outputs.cache-hit != 'true'
+        run: cargo install --git https://github.com/8989denis/SoulsCLI.git --locked
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (strict)
+        run: cargo clippy --workspace --all-targets --features desktop -- -D warnings -D clippy::pedantic -D clippy::nursery -W clippy::unwrap_used -W clippy::expect_used
+
+      - name: Tests
+        run: cargo test --workspace --all-features --features desktop --all-targets --no-fail-fast
