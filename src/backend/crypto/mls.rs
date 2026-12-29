@@ -259,25 +259,21 @@ pub fn load_mls_state_from_db(
         && let Ok(plain3) = crate::crypto::e2ee::open_local(storage_key, &sealed3)
         && let Ok(values) = bitcode::decode::<std::collections::HashMap<Vec<u8>, Vec<u8>>>(&plain3)
     {
-        let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(rt) = rt.as_ref() {
+        let rt_guard = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(rt) = rt_guard.as_ref() {
             *rt.provider
                 .storage
                 .values
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = values;
-            drop(rt);
             let mut gs = groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(rt) = rt.as_ref() {
-                for id in &ids {
-                    if gs.contains_key(id) {
-                        continue;
-                    }
-                    let gid = openmls::group::GroupId::from_slice(&hex_to_bytes(id).unwrap_or_default());
-                    if let Ok(Some(grp)) = MlsGroup::load(rt.provider.storage(), &gid) {
-                        gs.insert(id.clone(), grp);
-                    }
+            for id in &ids {
+                if gs.contains_key(id) {
+                    continue;
+                }
+                let gid = openmls::group::GroupId::from_slice(&hex_to_bytes(id).unwrap_or_default());
+                if let Ok(Some(grp)) = MlsGroup::load(rt.provider.storage(), &gid) {
+                    gs.insert(id.clone(), grp);
                 }
             }
         }
@@ -319,11 +315,11 @@ pub fn my_key_package() -> Result<Vec<u8>, String> {
 /// # Errors
 /// Returns an error if the operation fails.
 pub fn create_group(group_name: &str) -> Result<String, String> {
-    let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let rt = rt.as_ref().ok_or("MLS not initialized")?;
+    let rt_guard = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt = rt_guard.as_ref().ok_or("MLS not initialized")?;
     let group = build_group(&rt.provider, &rt.identity, group_name.as_bytes())?;
     let id = hex(group.group_id().as_slice());
-    drop(rt);
+    drop(rt_guard);
     groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.clone(), group);
     Ok(id)
 }
@@ -344,11 +340,11 @@ pub fn add_member(
 /// # Errors
 /// Returns an error if the operation fails.
 pub fn join_group(welcome_bytes: &[u8]) -> Result<String, String> {
-    let rt = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let rt = rt.as_ref().ok_or("MLS not initialized")?;
+    let rt_guard = runtime().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt = rt_guard.as_ref().ok_or("MLS not initialized")?;
     let group = join_from_welcome(&rt.provider, welcome_bytes)?;
     let id = hex(group.group_id().as_slice());
-    drop(rt);
+    drop(rt_guard);
     groups().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.clone(), group);
     Ok(id)
 }
