@@ -61,10 +61,13 @@ fn start_transport_backend(
     adapter.start(storage_dir, p_cmd_rx, p_evt_tx);
 
     std::thread::spawn(move || {
-        let rt = tokio::runtime::Builder::new_multi_thread()
+        let Ok(rt) = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
-            .expect("Nie udało się utworzyć Tokio runtime");
+        else {
+            eprintln!("Nie udało się utworzyć Tokio runtime");
+            return;
+        };
         rt.block_on(async move {
             loop {
                 tokio::select! {
@@ -223,67 +226,61 @@ pub fn start_mixnet() {
                         // 2) jeśli brak sesji, spróbuj zainicjalizować z bootstrapu (wymaga znanego bundle peera)
                         if !handled
                             && let Ok(env) = bitcode::decode::<ratchet::RatchetEnvelope>(&payload)
-                                && env.ver == 4
-                                    && let (Some(kem_ct), Some(eph)) = (
-                                        env.bootstrap_kem_ct.as_ref(),
-                                        env.bootstrap_eph_x25519.as_ref(),
+                            && env.ver == 4
+                            && let (Some(kem_ct), Some(eph)) = (
+                                env.bootstrap_kem_ct.as_ref(),
+                                env.bootstrap_eph_x25519.as_ref(),
+                            )
+                        {
+                            let peers = PEER_BUNDLES.read().clone();
+                            if let Some((peer_addr, bundle)) = peers
+                                .iter()
+                                .find(|(addr, b)| {
+                                    *addr == &env.sender_nym || b.ed25519 == env.sender_ed25519
+                                })
+                                .map(|(a, b)| (a.clone(), b.clone()))
+                            {
+                                // Nie nadpisuj istniejącej sesji bootstrapem (ochrona przed resetem/replay)
+                                if SESSIONS.read().contains_key(&peer_addr) {
+                                    body =
+                                        "[zignorowano bootstrap: sesja już istnieje]".to_string();
+                                    handled = true;
+                                } else {
+                                    match ratchet::init_session_as_receiver(
+                                        id,
+                                        peer_addr.clone(),
+                                        &bundle,
+                                        kem_ct,
+                                        eph,
+                                        &env.header_nonce,
+                                        &env.header_ct,
                                     ) {
-                                        let peers = PEER_BUNDLES.read().clone();
-                                        if let Some((peer_addr, bundle)) = peers
-                                            .iter()
-                                            .find(|(addr, b)| {
-                                                *addr == &env.sender_nym
-                                                    || b.ed25519 == env.sender_ed25519
-                                            })
-                                            .map(|(a, b)| (a.clone(), b.clone()))
-                                        {
-                                            // Nie nadpisuj istniejącej sesji bootstrapem (ochrona przed resetem/replay)
-                                            if SESSIONS.read().contains_key(&peer_addr) {
-                                                body =
-                                                    "[zignorowano bootstrap: sesja już istnieje]"
-                                                        .to_string();
+                                        Ok((mut st, _header)) => {
+                                            if let Ok((sender_nym, bytes)) =
+                                                ratchet::decrypt_message(id, &mut st, &payload)
+                                            {
+                                                let cid = if sender_nym.is_empty() {
+                                                    peer_addr.clone()
+                                                } else {
+                                                    sender_nym
+                                                };
+                                                decrypted_bytes = Some((cid, bytes));
+                                                SESSIONS.write().insert(peer_addr, st);
+                                                persist_sessions_best_effort();
                                                 handled = true;
-                                            } else {
-                                                match ratchet::init_session_as_receiver(
-                                                    id,
-                                                    peer_addr.clone(),
-                                                    &bundle,
-                                                    kem_ct,
-                                                    eph,
-                                                    &env.header_nonce,
-                                                    &env.header_ct,
-                                                ) {
-                                                    Ok((mut st, _header)) => {
-                                                        if let Ok((sender_nym, bytes)) =
-                                                            ratchet::decrypt_message(
-                                                                id, &mut st, &payload,
-                                                            )
-                                                        {
-                                                            let cid = if sender_nym.is_empty() {
-                                                                peer_addr.clone()
-                                                            } else {
-                                                                sender_nym
-                                                            };
-                                                            decrypted_bytes = Some((cid, bytes));
-                                                            SESSIONS
-                                                                .write()
-                                                                .insert(peer_addr, st);
-                                                            persist_sessions_best_effort();
-                                                            handled = true;
-                                                        }
-                                                    }
-                                                    Err(e) => {
-                                                        body = format!("[błąd sesji: {e}]");
-                                                        handled = true;
-                                                    }
-                                                }
                                             }
-                                        } else {
-                                            body = "[brak klucza nadawcy - zaimportuj bundle]"
-                                                .to_string();
+                                        }
+                                        Err(e) => {
+                                            body = format!("[błąd sesji: {e}]");
                                             handled = true;
                                         }
                                     }
+                                }
+                            } else {
+                                body = "[brak klucza nadawcy - zaimportuj bundle]".to_string();
+                                handled = true;
+                            }
+                        }
 
                         // 3) fallback: stary format Envelope v2
                         if !handled {
@@ -420,6 +417,8 @@ fn send_raw(to: &str, payload: Vec<u8>) -> bool {
     .is_ok()
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 fn encrypt_payload_for_peer(to: &str, plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let peer = PEER_BUNDLES
         .read()
@@ -458,15 +457,18 @@ pub fn send_mls_welcome(recipient: String, welcome: Vec<u8>) -> bool {
             return false;
         }
     };
-    pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
-        wire.id,
-        PendingMsg {
-            to: recipient.clone(),
-            payload: payload.clone(),
-            attempts: 1,
-            last_sent: Instant::now(),
-        },
-    );
+    pending()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(
+            wire.id,
+            PendingMsg {
+                to: recipient.clone(),
+                payload: payload.clone(),
+                attempts: 1,
+                last_sent: Instant::now(),
+            },
+        );
     send_raw(&recipient, payload)
 }
 
@@ -485,15 +487,18 @@ pub fn send_mls_commit(recipient: String, group_id: String, commit: Vec<u8>) -> 
             return false;
         }
     };
-    pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
-        wire.id,
-        PendingMsg {
-            to: recipient.clone(),
-            payload: payload.clone(),
-            attempts: 1,
-            last_sent: Instant::now(),
-        },
-    );
+    pending()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(
+            wire.id,
+            PendingMsg {
+                to: recipient.clone(),
+                payload: payload.clone(),
+                attempts: 1,
+                last_sent: Instant::now(),
+            },
+        );
     send_raw(&recipient, payload)
 }
 
@@ -524,15 +529,18 @@ pub fn send_group_mixnet_message(
         let plain = bitcode::encode(&wire);
         match encrypt_payload_for_peer(&to, &plain) {
             Ok(payload) => {
-                pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
-                    wire.id,
-                    PendingMsg {
-                        to: to.clone(),
-                        payload: payload.clone(),
-                        attempts: 1,
-                        last_sent: Instant::now(),
-                    },
-                );
+                pending()
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .insert(
+                        wire.id,
+                        PendingMsg {
+                            to: to.clone(),
+                            payload: payload.clone(),
+                            attempts: 1,
+                            last_sent: Instant::now(),
+                        },
+                    );
                 ok = send_raw(&to, payload) && ok;
             }
             Err(e) => {
@@ -561,15 +569,18 @@ pub fn send_mixnet_message(to: impl Into<String>, text: impl Into<String>) -> bo
         }
     };
 
-    pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(
-        wire.id,
-        PendingMsg {
-            to: to.clone(),
-            payload: payload.clone(),
-            attempts: 1,
-            last_sent: Instant::now(),
-        },
-    );
+    pending()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(
+            wire.id,
+            PendingMsg {
+                to: to.clone(),
+                payload: payload.clone(),
+                attempts: 1,
+                last_sent: Instant::now(),
+            },
+        );
     send_raw(&to, payload)
 }
 
@@ -595,7 +606,9 @@ fn start_retry_loop() {
             std::thread::sleep(Duration::from_secs(10));
             let mut resend: Vec<(String, Vec<u8>)> = Vec::new();
             {
-                let mut p = pending().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut p = pending()
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let now = Instant::now();
                 p.retain(|_, msg| msg.attempts < 5);
                 for msg in p.values_mut() {

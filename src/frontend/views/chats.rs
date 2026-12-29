@@ -222,18 +222,14 @@ pub fn Chats() -> Element {
     let mut last_chat = use_signal(|| None::<ChatItem>);
 
     if let Some(chat) = selected_chat.cloned() {
-        let should_update = last_chat()
-            .as_ref()
-            .is_none_or(|prev| prev.id != chat.id);
+        let should_update = last_chat().as_ref().is_none_or(|prev| prev.id != chat.id);
         if should_update {
             last_chat.set(Some(chat));
         }
     }
 
     let displayed_chat = last_chat();
-    let win_id = displayed_chat
-        .as_ref()
-        .map_or_default(|c| c.id.to_string());
+    let win_id = displayed_chat.as_ref().map_or_default(|c| c.id.to_string());
     let win_name = displayed_chat
         .as_ref()
         .map_or_default(|c| c.name.to_string());

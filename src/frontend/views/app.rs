@@ -67,24 +67,28 @@ pub fn App() -> Element {
     let initial_link = use_hook(|| std::env::args().find(|arg| arg.starts_with("souls://")));
 
     if let Some(link) = &initial_link
-        && let Some(addr) = link.strip_prefix("souls://chat/") {
-            println!("Otwieram czat z adresem: {addr}");
-        }
+        && let Some(addr) = link.strip_prefix("souls://chat/")
+    {
+        println!("Otwieram czat z adresem: {addr}");
+    }
 
     use_context_provider(|| ActiveChatSignal(Signal::new(None)));
 
     use_init_i18n(|| {
+        let fallback = "en-US".parse().unwrap_or_default();
         let system_lang = get_locale()
             .and_then(|l| l.parse().ok())
-            .unwrap_or_else(|| "en-US".parse().unwrap());
+            .unwrap_or(fallback);
 
-        let mut config = I18nConfig::new(system_lang).with_fallback("en-US".parse().unwrap());
+        let mut config =
+            I18nConfig::new(system_lang).with_fallback("en-US".parse().unwrap_or_default());
 
         for file in LOCALES.files() {
             if let (Some(stem), Some(content)) = (file.path().file_stem(), file.contents_utf8())
-                && let Ok(lang) = stem.to_string_lossy().parse() {
-                    config = config.with_locale((lang, content));
-                }
+                && let Ok(lang) = stem.to_string_lossy().parse()
+            {
+                config = config.with_locale((lang, content));
+            }
         }
 
         config

@@ -1,4 +1,4 @@
-use super::{TransportAdapter, PlatformKind, PlatformCommand, PlatformEvent};
+use super::{PlatformCommand, PlatformEvent, PlatformKind, TransportAdapter};
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 
@@ -19,10 +19,13 @@ impl TransportAdapter for NymAdapter {
         event_tx: mpsc::UnboundedSender<PlatformEvent>,
     ) {
         std::thread::spawn(move || {
-            let rt = tokio::runtime::Builder::new_multi_thread()
+            let Ok(rt) = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()
-                .expect("Nie udało się utworzyć Tokio runtime");
+            else {
+                eprintln!("Nie udało się utworzyć Tokio runtime");
+                return;
+            };
 
             rt.block_on(async move {
                 let _ = event_tx.send(PlatformEvent::Status { platform: PlatformKind::Nym, message: "Przygotowywanie magazynu...".into() });

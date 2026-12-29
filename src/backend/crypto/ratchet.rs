@@ -83,11 +83,15 @@ fn header_key(root_key: &[u8; 32]) -> [u8; 32] {
     blake3::derive_key("souls-ratchet-header-v1", root_key)
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 fn encrypt_header(hk: &[u8; 32], header: &RatchetHeader) -> Result<([u8; 24], Vec<u8>), String> {
     let bytes = bitcode::encode(header);
     aead_encrypt(hk, &bytes, b"souls-header")
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 fn decrypt_header(hk: &[u8; 32], nonce: &[u8; 24], ct: &[u8]) -> Result<RatchetHeader, String> {
     let pt = aead_decrypt(hk, nonce, ct, b"souls-header")?;
     bitcode::decode(&pt).map_err(|e| e.to_string())
@@ -125,6 +129,8 @@ fn aead_encrypt(
     Ok((nonce, ct))
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 fn aead_decrypt(key: &[u8; 32], nonce: &[u8; 24], ct: &[u8], ad: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = XChaCha20Poly1305::new(key.into());
     cipher
@@ -164,6 +170,8 @@ fn signed_msg(env: &RatchetEnvelope, header: &RatchetHeader) -> Vec<u8> {
     msg
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn init_session_as_sender(
     _me: &Identity,
     peer_nym: String,
@@ -285,6 +293,8 @@ pub fn init_session_as_receiver(
     ))
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn encrypt_message(
     me: &Identity,
     my_nym: &str,
@@ -330,6 +340,8 @@ pub fn encrypt_message(
 const MAX_SKIP: u32 = 1000;
 const MAX_SKIPPED_KEYS: usize = 2000;
 
+/// # Errors
+/// Returns an error if the operation fails.
 fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
     if st.nr > until {
         return Ok(());
@@ -343,9 +355,10 @@ fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
         ck = ck2;
         if let Some(dh_pub) = st.recv_ratchet_pub {
             if st.skipped.len() >= MAX_SKIPPED_KEYS
-                && let Some(k) = st.skipped.keys().next().copied() {
-                    st.skipped.remove(&k);
-                }
+                && let Some(k) = st.skipped.keys().next().copied()
+            {
+                st.skipped.remove(&k);
+            }
             st.skipped.insert((dh_pub, st.nr), mk);
         }
         st.nr += 1;
@@ -354,6 +367,8 @@ fn skip_message_keys(st: &mut SessionState, until: u32) -> Result<(), String> {
     Ok(())
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 fn dh_ratchet(st: &mut SessionState, header: &RatchetHeader) -> Result<(), String> {
     st.pn = st.ns;
     st.ns = 0;
@@ -384,6 +399,8 @@ fn rotate_header_keys(st: &mut SessionState) {
     st.next_header_key = blake3::derive_key("souls-ratchet-hk-next-v1", &st.root_key);
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn decrypt_message(
     _me: &Identity,
     st: &mut SessionState,
@@ -444,14 +461,27 @@ pub fn session_fingerprint(st: &SessionState) -> String {
 impl Drop for SessionState {
     fn drop(&mut self) {
         self.root_key.zeroize();
-        if let Some(mut k) = self.send_chain_key.take() { k.zeroize(); }
-        if let Some(mut k) = self.recv_chain_key.take() { k.zeroize(); }
+        if let Some(mut k) = self.send_chain_key.take() {
+            k.zeroize();
+        }
+        if let Some(mut k) = self.recv_chain_key.take() {
+            k.zeroize();
+        }
         self.send_ratchet_priv.zeroize();
         self.send_ratchet_pub.zeroize();
-        if let Some(mut k) = self.recv_ratchet_pub.take() { k.zeroize(); }
-        for (mut k, mut v) in self.skipped.drain() { k.0.zeroize(); v.zeroize(); }
-        if let Some(mut v) = self.pending_bootstrap_kem_ct.take() { v.zeroize(); }
-        if let Some(mut v) = self.pending_bootstrap_eph_x25519.take() { v.zeroize(); }
+        if let Some(mut k) = self.recv_ratchet_pub.take() {
+            k.zeroize();
+        }
+        for (mut k, mut v) in self.skipped.drain() {
+            k.0.zeroize();
+            v.zeroize();
+        }
+        if let Some(mut v) = self.pending_bootstrap_kem_ct.take() {
+            v.zeroize();
+        }
+        if let Some(mut v) = self.pending_bootstrap_eph_x25519.take() {
+            v.zeroize();
+        }
         self.recv_header_key.zeroize();
         self.send_header_key.zeroize();
         self.next_header_key.zeroize();

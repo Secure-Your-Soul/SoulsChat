@@ -29,12 +29,16 @@ pub fn set_status(msg: impl Into<String>) {
     *NYM_STATUS.write() = msg.into();
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn export_e2ee_key_hex() -> Result<String, String> {
     e2ee::export_my_bundle_bytes()
         .map(|b| e2ee::to_hex(&b))
         .ok_or_else(|| "Brak tożsamości E2EE".into())
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn import_contact_key(contact: &PeerId, key_hex: &str) -> Result<String, String> {
     let bytes = e2ee::from_hex(key_hex)?;
     let bundle = e2ee::decode_public_bundle(&bytes)?;
@@ -126,6 +130,8 @@ pub fn mls_send_group_auto(group_id: &str, text: &str) -> bool {
 }
 
 // MLS / grupy (niezależne od UI)
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn mls_my_key_package_hex() -> Result<String, String> {
     crate::crypto::mls::my_key_package().map(|b| e2ee::to_hex(&b))
 }
@@ -146,6 +152,8 @@ pub fn mls_group_members(group_id: &str) -> Vec<String> {
         .cloned()
         .unwrap_or_default()
 }
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn mls_add_member(group_id: &str, key_package_hex: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
     let bytes = e2ee::from_hex(key_package_hex)?;
     crate::crypto::mls::add_member(group_id, &bytes)
@@ -157,6 +165,8 @@ pub fn mls_add_member_hex(
     let (commit, welcome) = mls_add_member(group_id, key_package_hex)?;
     Ok((e2ee::to_hex(&commit), e2ee::to_hex(&welcome)))
 }
+/// # Errors
+/// Returns an error if the operation fails.
 pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
     let bytes = e2ee::from_hex(welcome_hex)?;
     let gid = crate::crypto::mls::join_group(&bytes)?;
@@ -168,6 +178,8 @@ pub fn mls_join_group(welcome_hex: &str) -> Result<String, String> {
     Ok(gid)
 }
 
+/// # Errors
+/// Returns an error if the operation fails.
 /// Dodaj członka i wyślij mu Welcome przez Nym (auto-flow).
 pub fn mls_add_and_invite_nym(
     group_id: &str,
