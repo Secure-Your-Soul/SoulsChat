@@ -1,7 +1,6 @@
-use futures::StreamExt;
-use nym_sdk::mixnet::{MixnetClientBuilder, MixnetMessageSender, Recipient, StoragePaths};
 use std::path::PathBuf;
 use tokio::sync::mpsc;
+use crate::platforms::{NymAdapter, PlatformCommand, PlatformEvent, PlatformKind, PeerId, TransportAdapter, WirePacket};
 
 #[derive(Debug, Clone)]
 pub enum NetCommand {
@@ -15,78 +14,44 @@ pub enum NetEvent {
     Status(String),
 }
 
-pub async fn run_nym_backend(
-    storage_dir: PathBuf,
-    mut cmd_rx: mpsc::UnboundedReceiver<NetCommand>,
-    event_tx: mpsc::UnboundedSender<NetEvent>,
-) {
-    let _ = event_tx.send(NetEvent::Status("Przygotowywanie magazynu...".into()));
+// Adapter transportu (Nym) uruchamiany przez warstwę platforms.rs
+fn start_transport_backend(storage_dir: PathBuf, mut cmd_rx: mpsc::UnboundedReceiver<NetCommand>, event_tx: mpsc::UnboundedSender<NetEvent>) {
+    let (p_cmd_tx, p_cmd_rx) = mpsc::unbounded_channel::<PlatformCommand>();
+    let (p_evt_tx, mut p_evt_rx) = mpsc::unbounded_channel::<PlatformEvent>();
 
-    if let Err(e) = std::fs::create_dir_all(&storage_dir) {
-        let _ = event_tx.send(NetEvent::Status(format!("Błąd tworzenia katalogu: {e}")));
-        return;
-    }
+    let adapter = NymAdapter;
+    adapter.start(storage_dir, p_cmd_rx, p_evt_tx);
 
-    let storage_paths = match StoragePaths::new_from_dir(&storage_dir) {
-        Ok(paths) => paths,
-        Err(e) => {
-            let _ = event_tx.send(NetEvent::Status(format!("Błąd StoragePaths: {e}")));
-            return;
-        }
-    };
-
-    let _ = event_tx.send(NetEvent::Status("Budowanie klienta Nym...".into()));
-
-    let builder = match MixnetClientBuilder::new_with_default_storage(storage_paths).await {
-        Ok(b) => b,
-        Err(e) => {
-            let _ = event_tx.send(NetEvent::Status(format!("Błąd magazynu klienta: {e}")));
-            return;
-        }
-    };
-
-    let disconnected_client = match builder.build() {
-        Ok(c) => c,
-        Err(e) => {
-            let _ = event_tx.send(NetEvent::Status(format!("Błąd budowy klienta: {e}")));
-            return;
-        }
-    };
-
-    let _ = event_tx.send(NetEvent::Status("Łączenie z mixnetem...".into()));
-
-    let mut client = match disconnected_client.connect_to_mixnet().await {
-        Ok(c) => c,
-        Err(e) => {
-            let _ = event_tx.send(NetEvent::Status(format!("Błąd połączenia z mixnetem: {e}")));
-            return;
-        }
-    };
-
-    let _ = event_tx.send(NetEvent::MyAddress(client.nym_address().to_string()));
-    let _ = event_tx.send(NetEvent::Status("Połączono".into()));
-
-    loop {
-        tokio::select! {
-            Some(msg) = client.next() => {
-                let _ = event_tx.send(NetEvent::IncomingMessage { payload: msg.message });
-            }
-
-            Some(cmd) = cmd_rx.recv() => {
-                match cmd {
-                    NetCommand::SendMessage { to, payload } => {
-                        if let Ok(recipient) = to.trim().parse::<Recipient>() {
-                            let _ = client
-                                .send_plain_message(recipient, payload)
-                                .await;
-                        } else {
-                            let _ = event_tx.send(NetEvent::Status("Niepoprawny adres odbiorcy".into()));
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("Nie udało się utworzyć Tokio runtime");
+        rt.block_on(async move {
+            loop {
+                tokio::select! {
+                    Some(ev) = p_evt_rx.recv() => {
+                        match ev {
+                            PlatformEvent::Ready { local_address, .. } => { let _ = event_tx.send(NetEvent::MyAddress(local_address)); let _ = event_tx.send(NetEvent::Status("Połączono".into())); }
+                            PlatformEvent::Incoming { payload, .. } => { let _ = event_tx.send(NetEvent::IncomingMessage { payload }); }
+                            PlatformEvent::Status { message, .. } => { let _ = event_tx.send(NetEvent::Status(message)); }
+                            PlatformEvent::Error { message, .. } => { let _ = event_tx.send(NetEvent::Status(message)); }
+                        }
+                    }
+                    Some(cmd) = cmd_rx.recv() => {
+                        match cmd {
+                            NetCommand::SendMessage { to, payload } => {
+                                let _ = p_cmd_tx.send(PlatformCommand::Send(WirePacket {
+                                    to: PeerId { platform: PlatformKind::Nym, address: to },
+                                    payload,
+                                }));
+                            }
                         }
                     }
                 }
             }
-        }
-    }
+        });
+    });
 }
 use crate::e2ee;
 use crate::ratchet;
@@ -148,14 +113,7 @@ pub fn start_mixnet() {
             PathBuf::from("./data/nym-default")
         };
 
-    std::thread::spawn(move || {
-        let rt = tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()
-            .expect("Nie udało się utworzyć Tokio runtime");
-
-        rt.block_on(run_nym_backend(storage_dir, cmd_rx, event_tx));
-    });
+    start_transport_backend(storage_dir, cmd_rx, event_tx);
 
     spawn(async move {
         while let Some(ev) = event_rx.recv().await {
