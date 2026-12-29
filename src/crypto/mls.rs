@@ -127,11 +127,6 @@ fn groups() -> &'static Mutex<Option<GroupRuntime>> {
 fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
 
 #[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
-fn mls_storage_path(db_path: &std::path::Path) -> std::path::PathBuf {
-    db_path.with_file_name("mls_storage.json")
-}
-
-#[cfg(all(feature = "storage", not(target_arch = "wasm32")))]
 pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32]) -> Result<(), String> {
     let g = groups().lock().unwrap();
     let Some(rt) = g.as_ref() else { return Ok(()); };
@@ -147,10 +142,11 @@ pub fn persist_mls_state_to_db(db_path: &std::path::Path, storage_key: &[u8;32])
     let sealed2 = crate::crypto::e2ee::seal_local(storage_key, &plain2).map_err(|e| e.to_string())?;
     store.save(b"mls_group_members", &sealed2, true).map_err(|e| e.to_string())?;
 
-    // zapisz pełny storage OpenMLS (grupy/klucze)
-    let path = mls_storage_path(db_path);
-    let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
-    rt.provider.storage.save_to_file(&file).map_err(|e| e.to_string())?;
+    // zapisz pełny storage OpenMLS (grupy/klucze) w fjall (zaszyfrowane)
+    let values: std::collections::HashMap<Vec<u8>, Vec<u8>> = rt.provider.storage.values.read().unwrap().clone();
+    let plain3 = bitcode::encode(&values);
+    let sealed3 = crate::crypto::e2ee::seal_local(storage_key, &plain3).map_err(|e| e.to_string())?;
+    store.save(b"mls_provider_storage", &sealed3, true).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -170,19 +166,19 @@ pub fn load_mls_state_from_db(db_path: &std::path::Path, storage_key: &[u8;32]) 
     }
 
     // załaduj storage OpenMLS do providera (jeśli zainicjalizowany)
-    let path = mls_storage_path(db_path);
-    if path.exists() {
-        let file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
-        let mut g = groups().lock().unwrap();
-        if let Some(rt) = g.as_mut() {
-            rt.provider.storage.load_from_file(&file).map_err(|e| e.to_string())?;
-            // odtwórz grupy po id
-            for id in &ids {
-                if rt.groups.contains_key(id) { continue; }
-                let gid = openmls::group::GroupId::from_slice(&hex_to_bytes(id).unwrap_or_default());
-                if let Ok(grp) = MlsGroup::load(rt.provider.storage(), &gid) {
-                    if let Some(grp) = grp {
-                        rt.groups.insert(id.clone(), grp);
+    if let Some(sealed3) = store.read::<Vec<u8>>(b"mls_provider_storage").map_err(|e| e.to_string())? {
+        if let Ok(plain3) = crate::crypto::e2ee::open_local(storage_key, &sealed3) {
+            if let Ok(values) = bitcode::decode::<std::collections::HashMap<Vec<u8>, Vec<u8>>>(&plain3) {
+                let mut g = groups().lock().unwrap();
+                if let Some(rt) = g.as_mut() {
+                    *rt.provider.storage.values.write().unwrap() = values;
+                    // odtwórz grupy po id
+                    for id in &ids {
+                        if rt.groups.contains_key(id) { continue; }
+                        let gid = openmls::group::GroupId::from_slice(&hex_to_bytes(id).unwrap_or_default());
+                        if let Ok(Some(grp)) = MlsGroup::load(rt.provider.storage(), &gid) {
+                            rt.groups.insert(id.clone(), grp);
+                        }
                     }
                 }
             }
