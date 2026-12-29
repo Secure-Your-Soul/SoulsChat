@@ -1,6 +1,6 @@
 [package]
 name = "Souls"
-version = "1.0.0"
+version = "0.3.0"
 authors = ["Denis Kontek <deniskontek@securesouls.com>"]
 edition = "2024"
 description = "Local-first E2EE messenger over Nym"
