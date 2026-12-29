@@ -134,7 +134,8 @@ src/
    └─ views/               # App-Ansichten
 
 docs/ARCHITECTURE.md       # Wie es funktioniert (zuerst lesen / auch für AI)
-tests/                     # Testordner
+tests/core/                # Gemeinsame Tests
+tests/linux|windows|android|macos|ios|web/  # Plattform-Tests
 ```
 
 ## Lizenz

@@ -126,7 +126,8 @@ src/
    └─ views/               # App views
 
 docs/ARCHITECTURE.md       # How it works (read first / AI should read this)
-tests/                     # Test folder
+tests/core/                # Core tests
+tests/linux|windows|android|macos|ios|web/  # Platform tests
 ```
 
 ## Licence

@@ -135,7 +135,8 @@ src/
    └─ views/               # Widoki aplikacyje
 
 docs/ARCHITECTURE.md       # Jak to funguje (czytej piyrsze / AI tyż)
-tests/                     # Katalog testōw
+tests/core/                # Spōlne testy
+tests/linux|windows|android|macos|ios|web/  # Testy pod platformy
 ```
 
 ## Licyncyjŏ
