@@ -4,12 +4,23 @@ use tokio::sync::mpsc;
 /// Jeden wspólny interfejs pod platformy transportowe.
 /// E2EE jest wyżej (warstwa wiadomości), a platforma tylko przenosi bajty.
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PlatformKind {
     Nym,
     Matrix,
     Reticulum,
-    Custom(&'static str),
+    Custom(String),
+}
+
+impl PlatformKind {
+    pub fn as_str(&self) -> &str {
+        match self {
+            PlatformKind::Nym => "nym",
+            PlatformKind::Matrix => "matrix",
+            PlatformKind::Reticulum => "reticulum",
+            PlatformKind::Custom(s) => s.as_str(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -138,6 +149,7 @@ impl TransportAdapter for ReticulumAdapter {
 }
 
 /// Pomocniczy router: można zarejestrować wiele adapterów.
+#[derive(Default)]
 pub struct PlatformRouter {
     txs: std::collections::HashMap<String, mpsc::UnboundedSender<PlatformCommand>>,
 }
@@ -145,11 +157,18 @@ pub struct PlatformRouter {
 impl PlatformRouter {
     pub fn new() -> Self { Self { txs: std::collections::HashMap::new() } }
 
-    pub fn register(&mut self, name: &str, tx: mpsc::UnboundedSender<PlatformCommand>) {
-        self.txs.insert(name.to_string(), tx);
+    pub fn register(&mut self, kind: &PlatformKind, tx: mpsc::UnboundedSender<PlatformCommand>) {
+        self.txs.insert(kind.as_str().to_string(), tx);
     }
 
-    pub fn send(&self, name: &str, packet: WirePacket) -> bool {
-        self.txs.get(name).map(|tx| tx.send(PlatformCommand::Send(packet)).is_ok()).unwrap_or(false)
+    pub fn send(&self, packet: WirePacket) -> bool {
+        let key = packet.to.platform.as_str();
+        self.txs.get(key).map(|tx| tx.send(PlatformCommand::Send(packet)).is_ok()).unwrap_or(false)
     }
+}
+
+use std::sync::{Mutex, OnceLock};
+pub fn router() -> &'static Mutex<PlatformRouter> {
+    static R: OnceLock<Mutex<PlatformRouter>> = OnceLock::new();
+    R.get_or_init(|| Mutex::new(PlatformRouter::new()))
 }
