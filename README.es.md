@@ -1,21 +1,25 @@
 # Souls
 
+> Status: dev / WIP. This translation may lag behind the main README. See [README.md](./README.md) or [README.pl.md](./README.pl.md) for the current dev status.
+
+
+
 <div align="center">
 
-![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSouls&size=square&mode=dark&font=geist&subtitle=Mensajero+privado+en+Rust%3A+transporte+Nym+mixnet+y+cifrado+de+extremo+a+extremo+con+criptograf%C3%ADa+moderna.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSoulsChat%2Fstable%2Flogo.jpg&overlay=0.6)
+![Souls Header](https://shieldcn.dev/header/transparent.svg?title=Secure-Your-Soul%2FSouls&size=square&mode=dark&font=geist&subtitle=Mensajero+privado+en+Rust%3A+cifrado+MLS+de+extremo+a+extremo+sobre+la+mixnet+de+Nym.&image=https%3A%2F%2Fraw.githubusercontent.com%2FSecure-Your-Soul%2FSouls%2Fstable%2Flogo.jpg&overlay=0.6)
 
-[![GitHub Stars](https://www.shieldcn.dev/github/stars/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/stargazers)
-[![GitHub Forks](https://www.shieldcn.dev/github/forks/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/forks)
-[![Watchers](https://www.shieldcn.dev/github/watchers/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/watchers)
-[![Branches](https://www.shieldcn.dev/github/branches/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/branches)
-[![Contributors](https://www.shieldcn.dev/github/contributors/Secure-Your-Soul/SoulsChat?theme=emerald&variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/graphs/contributors)
-[![Last commit](https://www.shieldcn.dev/github/last-commit/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/commits/stable/)
-[![Open issues](https://www.shieldcn.dev/github/open-issues/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/issues)
-[![Open PRs](https://www.shieldcn.dev/github/open-prs/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/pulls)
-[![Merged PRs](https://www.shieldcn.dev/github/merged-prs/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/pulls?q=is%3Apr+state%3Amerged)
-[![Release](https://www.shieldcn.dev/github/release/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/releases/latest)
-[![CI](https://www.shieldcn.dev/github/ci/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/actions/workflows/ci.yml?query=branch%3Astable)
-[![License](https://www.shieldcn.dev/github/license/Secure-Your-Soul/SoulsChat?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/SoulsChat/blob/stable/LICENSE.md)
+[![GitHub Stars](https://www.shieldcn.dev/github/stars/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/stargazers)
+[![GitHub Forks](https://www.shieldcn.dev/github/forks/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/forks)
+[![Watchers](https://www.shieldcn.dev/github/watchers/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/watchers)
+[![Branches](https://www.shieldcn.dev/github/branches/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/branches)
+[![Contributors](https://www.shieldcn.dev/github/contributors/Secure-Your-Soul/Souls?theme=emerald&variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/graphs/contributors)
+[![Last commit](https://www.shieldcn.dev/github/last-commit/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/commits/stable/)
+[![Open issues](https://www.shieldcn.dev/github/open-issues/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/issues)
+[![Open PRs](https://www.shieldcn.dev/github/open-prs/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/pulls)
+[![Merged PRs](https://www.shieldcn.dev/github/merged-prs/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/pulls?q=is%3Apr+state%3Amerged)
+[![Release](https://www.shieldcn.dev/github/release/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/releases/latest)
+[![CI](https://www.shieldcn.dev/github/ci/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/actions/workflows/ci.yml?query=branch%3Astable)
+[![License](https://www.shieldcn.dev/github/license/Secure-Your-Soul/Souls?variant=ghost&size=sm&mode=dark&font=geist-mono)](https://github.com/Secure-Your-Soul/Souls/blob/stable/LICENSE.md)
 
 <p align="center">
   <a href="README.md">English</a> |
@@ -35,98 +39,92 @@
 
 </div>
 
-**Souls** es un mensajero privado para comunicaciones seguras. Está construido en Rust, funciona en escritorio, móvil y web (Dioxus 0.7) y está diseñado para proteger tanto el contenido de los mensajes como los metadatos de comunicación.
+**Mensajería privada que te pertenece.** Local-first: identidades, contactos e historial viven en tu dispositivo. Los mensajes viajan por la **mixnet de Nym** y están cifrados de extremo a extremo con **MLS (OpenMLS)** - no hay servidor de aplicación que pueda leerlos, venderlos o perderlos.
 
-Souls utiliza un modelo local-first: las identidades y los datos de conversación permanecen en tu dispositivo. Los mensajes se cifran de extremo a extremo y se transportan a través de la **mixnet de Nym**, lo que ayuda a proteger quién se comunica con quién. No hay un servidor central de chat que recopile conversaciones, y Souls no recopila **ningún dato de usuario**.
-
-**Pila de seguridad:** híbrido X25519 + ML-KEM-1024 (preparado para post-cuántica), XChaCha20-Poly1305, BLAKE3, firmas Ed25519, sesiones 1:1 Double Ratchet (PFS/PCS) y OpenMLS para grupos.
+Construido en Rust + [Dioxus 0.7](https://dioxuslabs.com) para escritorio, Android y web.
 
 ## ¿Por qué Souls?
-
-- **Sin servidor central de chat.** Sin base de datos de cuentas ni almacén de mensajes en manos de una empresa.
-- **Sin número de teléfono ni correo electrónico.** Tu identidad es criptográfica.
-- **Transporte anónimo.** La mixnet de Nym oculta quién habla con quién y reduce la fuga de metadatos.
-- **Cifrado de extremo a extremo.** Los mensajes se cifran antes de salir de tu dispositivo.
-- **Forward secrecy / post-compromise security.** Las sesiones 1:1 usan una capa Double Ratchet (PFS/PCS) sobre acuerdo de claves híbrido.
-- **Híbrido post-cuántico.** X25519 combinado con ML-KEM-1024.
-- **Local-first.** Los datos permanecen en tu dispositivo; el estado local se guarda en Fjall.
-- **0 recopilación de datos.** Sin telemetría, sin analítica, sin anuncios, sin perfilado.
-- **Construido en Rust.** Código nativo, auditable y con interfaz moderna.
+- **Sin cuentas, sin número de teléfono, sin correo.** Tu identidad es una clave en tu dispositivo; puedes tener varias y cambiar entre ellas.
+- **Transporte anónimo.** La mixnet de Nym oculta quién habla con quién - sin servidor central, sin pila de metadatos.
+- **Cifrado de extremo a extremo con forward secrecy** (MLS). Los grupos usan claves MLS compartidas reales.
+- **Almacenamiento local-first.** Base de datos binaria compacta, opcionalmente cifrada con contraseña (ChaCha20-Poly1305 + HKDF-SHA256 iterado).
+- **Medios sin inflar la base de datos.** Imágenes, GIFs, video y audio se comprimen en un **worker WASM en Rust** (WebP sin pérdida, AVIF/AV1, JPEG).
+- **Tu idioma.** 12+ idiomas de interfaz, tamaño de fuente en px, temas.
+- **Árbol de dependencias pequeño, Rust auditable.**
 
 ## Funciones
+- **Chats 1:1, grupos MLS, canales (solo el propietario publica)**
+- **Medios en burbujas: imagen, GIF, video, audio; vista previa de archivos/texto/JSON, pantalla completa con zoom**
+- **Responder/citar, editar, eliminar, estado de entrega**
+- **Historias (texto o foto/video, TTL)**
+- **Tarjetas de billetera, datos sensibles, múltiples identidades**
+- **Invitaciones QR (`souls://chat/<nym address>`), portapapeles, deep links**
+- **Android arm64 con permisos mínimos**
 
-- Chats 1:1 a través de la mixnet de Nym
-- Mensajes E2EE (híbrido X25519 + ML-KEM-1024, XChaCha20-Poly1305)
-- Firmas Ed25519 y verificación de huellas de claves
-- Capa de sesión 1:1 Double Ratchet (PFS/PCS)
-- Soporte de grupos MLS (OpenMLS)
-- Almacenamiento local cifrado (Fjall) para estado de app/sesión
-- Intercambio de claves/contactos por QR
-- Aplicación multiplataforma: escritorio, móvil, web
-- Arquitectura de adaptadores de plataforma (slots Nym, Matrix, Reticulum)
+## Capturas
 
-## Privacidad y seguridad
+<div align="center">
+  <img src="docs/screenshots/desktop-lock-screen.png" width="24%" alt="Souls lock screen" />
+  <img src="docs/screenshots/desktop-onboarding.png" width="24%" alt="Souls onboarding" />
+  <img src="docs/screenshots/desktop-contacts.png" width="24%" alt="Souls contacts" />
+  <img src="docs/screenshots/desktop-me.png" width="24%" alt="Souls profile" />
+</div>
 
-- **Cifrado de extremo a extremo:** el contenido solo es legible por los participantes.
-- **Criptografía híbrida:** acuerdo de claves clásico + post-cuántico (X25519 + ML-KEM-1024).
-- **AEAD:** XChaCha20-Poly1305 para cifrado autenticado.
-- **Derivación de claves:** BLAKE3 derive_key.
-- **Identidad/firmas:** Ed25519.
-- **Privacidad de transporte:** la mixnet de Nym protege los metadatos de red.
-- **Local-first:** sin historial central de mensajes en servidor.
-- **Sin recopilación de datos:** Souls no recopila ni vende datos de usuarios.
+## Ejecutar
 
-## Cómo funciona
+Requisitos: [Rust](https://rustup.rs) (stable) + target `wasm32-unknown-unknown`.
 
-1. La app crea una identidad criptográfica local.
-2. Los contactos intercambian claves (QR/bundle) y verifican huellas.
-3. Se establece una sesión segura (acuerdo híbrido de claves + ratchet para 1:1).
-4. Los mensajes se cifran localmente y se envían por la mixnet de Nym.
-5. El destinatario descifra localmente; el estado se guarda en el dispositivo.
-
-## Hoja de ruta
-
-- Flujos completos de grupos MLS y UX de grupos
-- Más adaptadores de transporte (Matrix, Reticulum y otros)
-- Mejor verificación de contactos y UX de confianza
-- Copias de seguridad/exportación cifradas
-- Pulido móvil y builds de release
-
-## Compilar desde el código fuente
-
-Requisitos: Rust stable y Dioxus CLI (`dx`).
-
-```bash
+```sh
+# desktop
 dx serve --platform desktop
+
+# web (browser)
 dx serve --platform web
+
+# Android (needs the Dioxus Android toolchain + NDK, see docs/android.md)
+dx serve --platform android
 ```
 
-## Estructura del proyecto
+## Paquetes y lanzamientos
 
-```text
-src/
-├─ main.rs             # Punto de entrada de la app
-├─ actions.rs          # Acciones listas para UI (API simple para UI)
-├─ network.rs          # Flujo de mensajes / wire / ack / retry
-├─ state.rs            # Estado de la app
-├─ crypto/
-│  ├─ e2ee.rs          # Identidad, cifrado, firmas
-│  ├─ ratchet.rs       # Capa de sesión 1:1 Double Ratchet
-│  └─ mls.rs           # Soporte de grupos MLS
-├─ platforms/
-│  ├─ mod.rs           # Interfaz común de plataformas / router
-│  ├─ nym.rs           # Adaptador Nym
-│  ├─ matrix.rs        # Adaptador Matrix (slot)
-│  └─ reticulum.rs     # Adaptador Reticulum (slot)
-├─ storage/
-│  └─ fjall_store.rs   # Almacenamiento local Fjall
-├─ components/         # Componentes UI
-└─ views/              # Vistas de la app
-```
+- **GitHub Releases**: AppImage (Linux), `.deb`, `.dmg` (macOS), `.exe`/NSIS (Windows), `.apk` (Android arm64) - [`.github/workflows/release.yml`](.github/workflows/release.yml).
+- **Flathub**: `flatpak/pl.secureyoursoul.Souls.yml`.
+
+## Cómo funciona (resumen)
+
+1. Cada dispositivo crea una identidad MLS y publica su key package.
+2. Añades un contacto por dirección Nym o QR.
+3. Un handshake MLS establece un secreto compartido; cada mensaje es un ciphertext MLS enviado por la mixnet Nym.
+4. Todo se guarda localmente; la base puede cifrarse en reposo.
+
+Sin registro. Sin directorio de usuarios. Sin servidor que comprometer.
+
+## Arquitectura
+
+| Layer | Technology |
+|---|---|
+| UI | Dioxus 0.7 (Rust, desktop/Android/web) |
+| E2E crypto | OpenMLS (RFC 9420) |
+| Transport | Nym SDK (`mixnet`) |
+| Storage | local postcard DB + blob files; optional whole-DB encryption |
+| Media compression | Rust `image` + `webp` + `ravif` (AVIF) in WASM worker |
+
+## Seguridad y privacidad
+
+- Cifrado de extremo a extremo.
+- Privacidad de transporte: la mixnet oculta metadatos.
+- Sin telemetría, sin analítica, sin rastreadores.
+
+Ver [docs/threat-model.md](docs/threat-model.md) y [SECURITY.md](SECURITY.md).
+
+## Contribuir
+
+Contribuciones por issues y pull requests - ver [CONTRIBUTING.md](CONTRIBUTING.md). `stable` está protegida.
+
+## Apoyar el proyecto
+
+Souls se construye en abierto. Si te ayuda, puedes patrocinar el trabajo: **[github.com/sponsors/Secure-Your-Soul](https://github.com/sponsors/Secure-Your-Soul)**.
 
 ## Licencia
 
-- Principal: licencia propietaria/comercial (Secure Souls)
-- Adicional: AGPL-3.0-or-later
-
-Consulta [LICENSE.md](LICENSE.md) y [LICENSE-AGPL.md](LICENSE-AGPL.md).
+GNU Affero General Public License v3.0 o posterior (`AGPL-3.0-or-later`) - ver [LICENSE.md](LICENSE.md).
