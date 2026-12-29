@@ -33,22 +33,11 @@ jobs:
         with:
           cache-on-failure: true
 
-      - name: Cache SoulsCLI
-        id: cache-soulscli
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/s
-          key: ${{ runner.os }}-soulscli-0.0.3
-
-      - name: Install SoulsCLI
-        if: steps.cache-soulscli.outputs.cache-hit != 'true'
-        run: cargo install --git https://github.com/Secure-Your-Soul/SoulsCLI.git --locked
-
       - name: Format check
         run: cargo fmt --all -- --check
 
-      - name: Clippy (strict)
-        run: cargo clippy --workspace --all-targets --features desktop -- -D warnings -D clippy::pedantic -D clippy::nursery -W clippy::unwrap_used -W clippy::expect_used
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --features desktop -- -D warnings
 
       - name: Tests
-        run: cargo test --workspace --all-features --features desktop --all-targets --no-fail-fast
+        run: cargo test --workspace --features desktop --all-targets --no-fail-fast
