@@ -100,6 +100,7 @@ pub fn App() -> Element {
                 std::path::PathBuf::from("./data/souls.fjall")
             };
             let _ = crate::crypto::e2ee::load_sessions_from_db(&path);
+            crate::network::load_mls_best_effort();
         }
         start_mixnet();
     });
