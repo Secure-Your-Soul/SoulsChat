@@ -237,8 +237,8 @@ pub fn start_mixnet() {
                                     WireKind::GroupMsg { group_id, mls_ciphertext } => {
                                         if mark_seen(wire.id) {
                                             match crate::crypto::mls::receive_group(&group_id, &mls_ciphertext) {
-                                                Ok(Some(pt)) => { chat_id = format!("group:{group_id}"); body = String::from_utf8_lossy(&pt).to_string(); send_ack(&chat_id, wire.id); }
-                                                Ok(None) => { should_push = false; }
+                                                Ok(Some(pt)) => { chat_id = format!("group:{group_id}"); body = String::from_utf8_lossy(&pt).to_string(); persist_mls_best_effort(); send_ack(&chat_id, wire.id); }
+                                                Ok(None) => { persist_mls_best_effort(); should_push = false; }
                                                 Err(e) => { body = format!("[błąd MLS: {e}]"); chat_id = format!("group:{group_id}"); }
                                             }
                                         } else {
@@ -262,7 +262,7 @@ pub fn start_mixnet() {
                                     WireKind::MlsCommit { group_id, commit } => {
                                         if mark_seen(wire.id) {
                                             match crate::crypto::mls::receive_group(&group_id, &commit) {
-                                                Ok(_) => { chat_id = format!("group:{group_id}"); body = format!("[Zaktualizowano grupę MLS: {group_id}]"); send_ack(&chat_id, wire.id); }
+                                                Ok(_) => { chat_id = format!("group:{group_id}"); body = format!("[Zaktualizowano grupę MLS: {group_id}]"); persist_mls_best_effort(); send_ack(&chat_id, wire.id); }
                                                 Err(e) => { chat_id = format!("group:{group_id}"); body = format!("[błąd MLS commit: {e}]"); }
                                             }
                                         } else { should_push = false; }

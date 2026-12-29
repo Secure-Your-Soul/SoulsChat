@@ -66,7 +66,9 @@ pub fn send(target: &ChatTarget, text: &str) -> bool {
 // Alias kompatybilny
 pub fn send_message(contact: &PeerId, text: &str) -> bool { send(&ChatTarget::Direct(contact.clone()), text) }
 pub fn send_group(group_id: &str, text: &str, recipients: Vec<PeerId>) -> bool {
-    send(&ChatTarget::Group { group_id: group_id.to_string(), recipients }, text)
+    let ok = send(&ChatTarget::Group { group_id: group_id.to_string(), recipients }, text);
+    if ok { crate::network::persist_mls_best_effort(); }
+    ok
 }
 
 /// Wyślij do grupy MLS używając zapisanych członków (Nym).
